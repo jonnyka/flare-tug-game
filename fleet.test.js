@@ -158,3 +158,19 @@ test('the salvage coil speeds carriers up at most once every 10 ticks',()=>{
   }
   assert.ok(pulses>3);
 });
+test('a lost boss makes the largest explosion and a lost raider a medium one',()=>{
+  const {start,battle,tick}=require('./fleet');
+  const r=start(5);r.wave=3;r.hull=12;
+  r.fleet=Array.from({length:6},()=>({type:0,rank:3}));r.branches={0:0};
+  const b=battle(r),seen=[];
+  while(!b.done&&b.tick<1100){
+    const alive=b.enemies.filter(e=>e.hp>0),kills=r.kills;
+    tick(r,b);
+    if(r.kills===kills)continue;
+    const lost=alive.filter(e=>e.hp<=0),fresh=b.fx.filter(f=>f.age===1&&f.size>1&&f.color==='#ffb83d');
+    assert.deepEqual(fresh.map(f=>f.size).sort(),lost.map(e=>e.boss?3:2).sort());
+    seen.push(...fresh.map(f=>f.size));
+  }
+  assert.ok(seen.includes(3)&&seen.includes(2));
+  assert.ok(b.fx.every(f=>f.age<f.life));
+});

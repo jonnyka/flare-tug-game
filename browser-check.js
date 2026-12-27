@@ -7,7 +7,7 @@ const url=pathToFileURL(path.join(__dirname,'dist','Flare Tug.html')).href;
 async function check(browser){
  const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',err=>errors.push(String(err)));
- page.setDefaultTimeout(10000);
+ page.setDefaultTimeout(30000);
  const key=k=>page.keyboard.press(k);
 
 
@@ -33,10 +33,62 @@ const winRun=page=>page.evaluate(()=>{
  run.fleet=[2,0,0,1,1,0].map(type=>({type,rank:7}));run.escort=0;run.escortCarrier=true;
  deploy();while(!b.done)tick(run,b);
 });
+async function challengeCheck(browser){
+ const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',err=>errors.push(String(err)));
+ page.setDefaultTimeout(30000);
+ const key=k=>page.keyboard.press(k),picker=page.locator('#captains');
+ const named=name=>page.getByRole('button',{name,exact:true});
+ const state=()=>page.evaluate(()=>[run.challenge,run.captain,run.danger,run.seed]);
+ await page.goto(url);
+ const rules=await page.evaluate(()=>challenges.map(({captain,danger,seed},i)=>[i,captain,danger,seed]));
+ await page.evaluate(()=>localStorage.setItem('flare-tug.captains',JSON.stringify({version:1,open:[2,1,0,0],last:[1,1]})));
+ await page.reload();await page.getByRole('button',{name:'Skip tutorial'}).click();await key('c');await picker.waitFor();
+ await page.locator('#swap').click();
+ for(let i=0;i<rules.length;i++){
+  await page.locator('[data-challenge="'+i+'"]').click();
+  assert.deepEqual(await state(),rules[i]);
+  assert.ok(await page.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1&&panel.scrollHeight<=panel.clientHeight+1));
+ }
+ // Back to the captains means an ordinary run with the last captain.
+ await page.locator('#swap').click();
+ assert.deepEqual((await state()).slice(0,3),[null,1,1]);
+ await page.locator('#swap').click();await named('Start').click();
+ assert.deepEqual(await state(),rules[0]);
+ // A row without a pair adds no ship. A pair that turns back sends one ship to each side.
+ const before=await page.evaluate(()=>run.fleet.length);
+ await key('Space');await page.waitForFunction(()=>phase==='pick');
+ await page.evaluate(()=>{row=[0,1,2,3];preferred=null;update()});
+ await named('Skip').click();
+ assert.deepEqual(await page.evaluate(()=>[run.fleet.length,phase,news]),[before,'ready','No pair']);
+ await key('Space');await page.waitForFunction(()=>phase==='pick');
+ await page.evaluate(()=>{row=[3,3,1,2];preferred=null;update()});
+ assert.match(await page.locator('output').textContent(),/Turn back \[G\] 1 Engineer · block 1 breach/);
+ await key('g');await named('Recruit').click();
+ assert.deepEqual(await page.evaluate(()=>[run.fleet.length,run.escort,news]),[before+1,3,'+1 Engineer']);
+ await page.reload();await page.getByRole('button',{name:'Resume run'}).click();
+ assert.deepEqual(await state(),rules[0]);
+ // A loss keeps the best wave, and a retry repeats the challenge.
+ await page.evaluate(()=>{run.wave=5;run.hull=1;run.spins=0;run.fleet=[{type:0,rank:1}];run.routes=[1,null];deploy();while(!b.done)tick(run,b)});
+ await page.waitForFunction(()=>phase==='end');
+ await key('r');assert.deepEqual(await state(),rules[0]);
+ await key('c');await page.getByText('Best wave 5').waitFor();
+ await key('Escape');
+ await winRun(page);await page.waitForFunction(()=>phase==='end');
+ assert.equal(await page.evaluate(()=>award),'Challenge won · Pairs only · 1/'+rules.length);
+ assert.deepEqual(await page.evaluate(()=>career.open),[2,1,0,0]);
+ await key('Space');await picker.waitFor();
+ assert.equal((await state())[0],null);
+ // The next challenge without a win comes first.
+ await page.locator('#swap').click();
+ assert.deepEqual(await state(),rules[1]);
+ assert.equal(await page.getByText('Won',{exact:true}).count(),1);
+ assert.deepEqual(errors,[]);
+}
 async function captainCheck(browser){
  const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',err=>errors.push(String(err)));
- page.setDefaultTimeout(10000);
+ page.setDefaultTimeout(30000);
  const key=k=>page.keyboard.press(k);
  const picker=page.locator('#captains'),state=()=>page.evaluate(()=>[run.captain,run.danger,run.fleet.map(s=>s.type).join('')]);
  const fits=()=>page.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1&&panel.scrollHeight<=panel.clientHeight+1);
@@ -45,10 +97,10 @@ async function captainCheck(browser){
  await key('c');await picker.waitFor();
  assert.equal(await page.locator('[data-captain]:enabled').count(),1);
  assert.equal(await page.locator('[data-danger]:enabled').count(),1);
- assert.ok(await fits());
+ assert.ok(await fits());assert.ok(await page.locator('#swap').isDisabled());
  await key('Escape');assert.equal(await page.locator('dialog[open]').count(),0);
  await winRun(page);await page.waitForFunction(()=>phase==='end');
- assert.equal(await page.evaluate(()=>unlocked),'Squadron leader, and danger 2 for Tug captain');
+ assert.equal(await page.evaluate(()=>award),'Unlocked Squadron leader, danger 2 for Tug captain and challenges');
  await key('Space');await picker.waitFor();
  assert.equal(await page.locator('[data-captain]:enabled').count(),2);
  await page.locator('[data-captain="1"]').click();
@@ -77,6 +129,126 @@ async function captainCheck(browser){
  assert.equal(await saved(),before);
  await page.goto(url+'?seed=2');
  assert.ok(await page.evaluate(()=>captainButton.hidden&&run.captain===0&&run.danger===1));
+ assert.deepEqual(errors,[]);
+}
+async function eventCheck(browser){
+ const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',err=>errors.push(String(err)));
+ page.setDefaultTimeout(30000);
+ const offer=()=>page.locator('dialog[open]').first().innerText();
+ await page.goto(url);await page.getByRole('button',{name:'Skip tutorial'}).click();
+ for(const event of [0,1,2]){
+  await page.evaluate(event=>{
+   let seed=0;while(eventAt({seed,wave:5})!==event)seed++;
+   if(menu.open)menu.close();
+   run=Object.assign(start(seed),{wave:5,spins:0,credits:4,perks:[0,7],routes:[2,null],branches:{0:0,1:0,2:0,3:0,4:0},
+    fleet:[2,4,1,0].map(type=>({type,rank:5}))});
+   started=true;ready();deploy();while(!b.done)tick(run,b);
+  },event);
+  await page.waitForFunction(()=>phase==='report');await page.keyboard.press('Space');
+  await page.locator('.scene').waitFor();
+  assert.ok(await page.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1&&panel.scrollHeight<=panel.clientHeight+1));
+  // A reload on the event brings the same offer back.
+  const before=await offer();
+  await page.reload();await page.locator('.scene').waitFor();
+  assert.equal(await offer(),before);
+  await page.locator('dialog[open] .option:enabled').first().click();
+  const kept=await page.evaluate(()=>JSON.stringify(run));
+  assert.ok(await page.evaluate(()=>run.wave===6&&phase==='ready'&&news.length>0));
+  await page.reload();await page.locator('#pause[open]').waitFor();
+  assert.equal(await page.evaluate(()=>JSON.stringify(run)),kept);
+ }
+ assert.deepEqual(errors,[]);
+}
+async function designCheck(browser){
+ const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',err=>errors.push(String(err)));
+ page.setDefaultTimeout(30000);
+ await page.goto(url);await page.getByRole('button',{name:'Skip tutorial'}).click();
+ for(const [name,id] of [['Warden',7],['Snare',8],['Prospector',9],['Standard reels',null]]){
+  await page.evaluate(()=>{
+   if(menu.open)menu.close();
+   run=start(8);run.fleet=[0,2,4].map(type=>({type,rank:3}));run.branches={0:0,2:0,4:0};
+   started=true;ready();deploy();while(!b.done)tick(run,b);
+  });
+  await page.waitForFunction(()=>phase==='report');await page.keyboard.press('Space');
+  const option=page.getByRole('button',{name,exact:true});
+  await option.waitFor();
+  assert.ok(await page.evaluate(()=>panel.scrollHeight<=panel.clientHeight+1));
+  await option.click();
+  assert.deepEqual(await page.evaluate(()=>[run.wave,run.design,phase]),[2,id,'ready']);
+  // The new ship fights, and the run survives a reload.
+  if(id)await page.evaluate(id=>{run.fleet.push({type:id,rank:2});run.branches[id]=0;ready();update()},id);
+  const kept=await page.evaluate(()=>JSON.stringify(run));
+  await page.reload();await page.locator('#pause[open]').waitFor();
+  assert.equal(await page.evaluate(()=>JSON.stringify(run)),kept);
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>deploy());await page.waitForTimeout(400);
+  assert.ok(await page.evaluate(()=>b.tick>0));
+ }
+ // The forecast of a boss order must match what happens in the battle.
+ const wrong=await page.evaluate(()=>{
+  const wrong=[],live=run;let swaps=0;
+  for(const wave of [3,6])for(let seed=1;seed<40;seed++)for(const fleet of [[0,0,0,7],[0,0,0,3],[2,0,0,7],[7,0,2,3],[0,1],[3,7,0],[7],[4,4,3,3],[0,0,0,1],[0,0,1,1,0,0,7],[7,0,0,1],[0,3,4,1],[2,7,0,1],[0,3,0,4],[0,0,1,1,0,0,7,7],[3,3,3,3,3,7],[2,3,7,0,3,3]]){
+   const r=Object.assign(start(seed),{wave,perks:seed%2?[]:[11],routes:[seed%3,seed%3],hull:12,branches:{7:seed%2}});
+   r.fleet=fleet.map((type,i)=>({type,rank:1+(seed+i)%2}));
+   run=r;let f=battle(r),[safe,,,hint]=orderInfo(f.order,r.fleet,f.pod);
+   const at=/Swap slots (\d+) and 4/.exec(hint)?.[1]-1;
+   // Following the hint has to stop the jam.
+   if(at>=0){swapShips(r,at,3);f=battle(r);safe=true;swaps++}
+   while(!f.order.result&&!f.done){for(const e of f.enemies)if(e.boss)e.hp=e.max;tick(r,f)}
+   if(/^Slot 1|jam/.test(f.order.result)&&safe!==/held|blocked|No rear/.test(f.order.result))wrong.push([wave,seed,fleet.join(),safe,f.order.result].join(' '));
+  }
+  run=live;
+  return swaps>20?wrong:['only '+swaps+' swaps'];
+ });
+ assert.deepEqual(wrong,[]);
+ // A specialist's forecast must match the battle too, and a ready fleet must lose nothing to it.
+ const missed=await page.evaluate(()=>{
+  const missed=[],seen={},live=run;
+  for(const wave of [5,7,8])for(let seed=1;seed<60;seed++)for(const fleet of [[2,0,1,4,3,0],[4,0,0,4],[2,2,1,1,0,3],[7,0,2,2,4,1],[0,1],[3,3,7,3,3,3]]){
+   const id=specialistAt({seed,wave}),r=Object.assign(start(seed),{wave,perks:seed%2?[]:[11],credits:seed%4*3,routes:[seed%3,(seed+1)%3],hull:12,rescue:seed%2>0,branches:{0:1,1:0,2:0,3:0,4:0,7:seed%2}});
+   r.fleet=fleet.map((type,i)=>({type,rank:1+(seed+i)%2}));run=r;
+   const f=battle(r),t=threatInfo(afterPod(r,r.fleet,f.pod)),credits=r.credits,slot=t.target&&+/SLOT (\d)/.exec(t.title)[1]-1;
+   for(const e of f.enemies)e.hp=e.max=1e6;
+   while(f.tick<109)tick(r,f);
+   const before=f.units.map(s=>s.armor);tick(r,f);
+   const lost=before.map((n,i)=>n-f.units[i].armor),key=t.name+(t.safe?' ready':' open');
+   seen[key]=(seen[key]||0)+1;
+   if(id===3&&credits-r.credits!==t.take)missed.push('took '+[seed,wave,credits-r.credits,t.take]);
+   if(id===2&&lost.some((n,i)=>n!==(i===slot?Math.min(before[i],t.damage):0)))missed.push('hit '+[seed,wave,fleet,lost,slot,t.damage]);
+   if(id===2&&t.target&&(f.units[slot].armor>0)!==t.safe)missed.push('fell '+[seed,wave,fleet]);
+  }
+  run=live;
+  return Object.keys(seen).length===8?missed:[JSON.stringify(seen)];
+ });
+ assert.deepEqual(missed,[]);
+ assert.deepEqual(errors,[]);
+}
+async function effectCheck(browser){
+ const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'no-preference'});
+ const errors=[];page.on('pageerror',err=>errors.push(String(err)));
+ await page.clock.install();
+ await page.goto(url);await page.getByRole('button',{name:'Skip tutorial'}).click();
+ await page.evaluate(()=>{
+  if(menu.open)menu.close();
+  run=Object.assign(start(21),{wave:3,spins:2,hull:12,branches:{0:0},fleet:Array.from({length:6},()=>({type:0,rank:3}))});
+  started=true;arrive();
+ });
+ await page.clock.runFor(1500);
+ assert.ok(await page.evaluate(()=>introducing()));
+ // A spin works during the introduction and ends it.
+ await page.keyboard.press('Space');await page.clock.runFor(100);
+ assert.ok(await page.evaluate(()=>phase==='spin'&&run.spins===1&&!introducing()));
+ await page.clock.runFor(2500);
+ await page.evaluate(()=>{ready();deploy()});
+ for(let i=0;i<400&&!await page.evaluate(()=>b.done);i++)await page.clock.runFor(100);
+ assert.ok(await page.evaluate(()=>phase==='report'&&resultShown()===0));
+ // The first press shows the result and the second one goes on.
+ await page.keyboard.press('Space');await page.clock.runFor(50);
+ assert.ok(await page.evaluate(()=>phase==='report'&&resultShown()===1));
+ await page.keyboard.press('Space');await page.clock.runFor(300);
+ assert.ok(await page.evaluate(()=>phase==='choice'));
  assert.deepEqual(errors,[]);
 }
 async function campaign(browser,input){
@@ -109,7 +281,7 @@ async function campaign(browser,input){
   if(p==='end')break;
   if(p==='battle'||p==='spin'){for(let i=0;i<100&&await page.evaluate(()=>['battle','spin'].includes(phase));i++)await page.clock.fastForward(145);await page.clock.runFor(50);continue}
   if(p==='report'){
-   await page.clock.runFor(1500);
+   await page.clock.runFor(4000);
    assert.equal(await page.evaluate(()=>b.shots.length+b.tracers.length+b.mines.length+b.fx.length),0);
   }
   if(input==='pad'&&p==='ready'&&name!=='Spin'&&name!=='Launch'){console.log(p,wave,name);break}
@@ -126,7 +298,7 @@ async function campaign(browser,input){
   if(input==='pad')await tap(0);
   else if(input==='keyboard')await page.keyboard.press(p==='choice'?'Enter':'Space');
   else{
-   const target=p==='choice'?page.locator('dialog[open] .option').first():page.getByRole('button',{name:p==='pick'?'Recruit':p==='report'?'Next':await page.evaluate(()=>action.ariaLabel),exact:true});
+   const target=p==='choice'?page.locator('dialog[open] .option:enabled').first():page.getByRole('button',{name:p==='pick'?'Recruit':p==='report'?'Next':await page.evaluate(()=>action.ariaLabel),exact:true});
    const box=await target.boundingBox();
    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
   }
@@ -139,8 +311,6 @@ async function campaign(browser,input){
  if(input==='pad')await tap(2);
  else await page.keyboard.press('r');
  assert.ok(await page.evaluate(()=>run.wave===1&&phase==='ready'));
- console.log('PASS',input,'nine waves, victory and retry');
-
 }
 // Headless Firefox and WebKit play through the speakers, so every page gets a silent audio output.
 function silence(browser){
@@ -159,15 +329,29 @@ function silence(browser){
 }
 (async()=>{
  const engines=['chromium','firefox','webkit'];
+ let checked=0;
  for(const engine of engines.filter(name=>!process.argv[2]||name===process.argv[2])){
-   const browser=await pw[engine].launch({executablePath:process.env[engine.toUpperCase()+'_BIN']});
-   silence(browser);
-   try{
-     await check(browser);
-     console.log('PASS',engine,'offline save, demo isolation, keyboard and dialogs');
-     await captainCheck(browser);
-     console.log('PASS',engine,'captains, danger levels and unlocks');
-     await campaign(browser,{chromium:'pad',firefox:'keyboard',webkit:'pointer'}[engine]);
-   }finally{await browser.close()}
+   // Pages of one browser take keyboard focus from each other, so every part gets its own browser
+   const parts=[
+     ['offline save, demo isolation, keyboard and dialogs',check],
+     ['captains, danger levels and unlocks',captainCheck],
+     ['challenges, results and retries',challengeCheck],
+     ['events, costs and reloads',eventCheck],
+     ['designs, reels and reloads',designCheck],
+     ['introduction, result and skips',effectCheck],
+     ['nine waves by '+{chromium:'pad',firefox:'keyboard',webkit:'pointer'}[engine],browser=>campaign(browser,{chromium:'pad',firefox:'keyboard',webkit:'pointer'}[engine])]
+   ].filter(([name])=>name.includes(process.argv[3]||''));
+   const next=async()=>{
+     for(let part;part=parts.shift();){
+       const browser=await pw[engine].launch({executablePath:process.env[engine.toUpperCase()+'_BIN']});
+       silence(browser);
+       checked++;
+       try{await part[1](browser);console.log('PASS',engine,part[0])}
+       catch(err){console.error('FAIL',engine,part[0],err);process.exitCode=1}
+       finally{await browser.close()}
+     }
+   };
+   await Promise.all([next(),next(),next()]);
  }
+ if(!checked)throw Error('No browser or part matches '+process.argv.slice(2).join(' '));
 })().catch(err=>{console.error(err);process.exitCode=1});

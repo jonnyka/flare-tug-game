@@ -43,12 +43,12 @@ function resumeGame(){
 function pauseGame(heading='PAUSED'){
   if(menuButton.disabled||panel.open||mixer.open||menu.open)return;
   menu.querySelector('h2').textContent=heading;
-  menu.querySelector('#summary').textContent=captains[run.captain].name+' · Danger '+run.danger+' · Seed '+run.seed+
+  menu.querySelector('#summary').textContent=(run.challenge===null?'':law(run).name+' · '+law(run).rule+'\n')+captains[run.captain].name+' · Danger '+run.danger+' · Seed '+run.seed+
     '\nWave '+run.wave+' / '+waveCount+(routeOf(run)==null?'':' · '+routes[routeOf(run)][0])+' · Hull '+run.hull+'/12 · '+run.credits+' CR';
   menu.querySelector('#saveStatus').textContent=saves?saves.status:'Seeded practice. Autosave off.';
   menu.querySelector('#restart').textContent='New run';
   menu.querySelector('#resume').textContent=heading==='BATTLE READY'?'Replay battle':'Resume run';
-  menu.showModal();
+  sound.hush();menu.showModal();
   menu.querySelector('#resume').focus();
 }
 menu.querySelector('#resume').onclick=()=>menu.close();

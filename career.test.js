@@ -53,6 +53,33 @@ test('the unlock link opens everything and writes nothing',()=>{
   career.win({captain:3,danger:5});
   assert.equal(storage.data.size,0);
 });
+test('challenges keep the furthest wave and never open a captain',()=>{
+  const storage=memory(),a=careerStore(storage),b=careerStore(storage);
+  a.attempt({challenge:2,wave:6,hull:0});
+  b.attempt({challenge:0,wave:9,hull:4});
+  a.attempt({challenge:2,wave:3,hull:0});
+  assert.deepEqual(careerStore(storage).best,[10,0,6]);
+  assert.equal(a.wins,1);
+  a.attempt({challenge:0,wave:2,hull:0});
+  assert.deepEqual([a.best,a.open],[[10,0,6],[1,0,0,0]]);
+  assert.equal(storage.data.has('flare-tug.captains'),false);
+});
+test('damaged, newer and denied challenge results stay harmless',()=>{
+  const key='flare-tug.challenges';
+  for(const raw of ['{','null','{"version":1,"best":[11]}','{"version":1,"best":"x"}']){
+    const storage=memory();storage.data.set(key,raw);
+    assert.deepEqual(careerStore(storage).best,[]);
+  }
+  const newer=memory();newer.data.set(key,'{"version":2}');
+  careerStore(newer).attempt({challenge:0,wave:9,hull:1});
+  assert.equal(newer.data.get(key),'{"version":2}');
+  const open=memory(),career=careerStore(open,true);
+  career.attempt({challenge:0,wave:9,hull:1});
+  assert.deepEqual([career.wins,open.data.size],[1,0]);
+  const denied=careerStore({getItem(){throw Error()},setItem(){throw Error()}});
+  denied.attempt({challenge:1,wave:4,hull:0});
+  assert.deepEqual(denied.best,[0,4]);
+});
 test('a captain without carriers never sees one',()=>{
   const simulate=require('./fleet-sim');
   captains.forEach(({star,fleet},captain)=>{

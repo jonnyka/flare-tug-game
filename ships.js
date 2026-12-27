@@ -106,11 +106,133 @@ const hulls=[
     '   RR         RRRRRR'
   ],
   // Tow engine.
-  ['      HHHH','  WWHHAAAHHHH',' SAAABBACCGGGH','DSHSBBSAGGGGGSWH','DSBABBSAAAABBBAR',' SBBDDSBBBBSSSD','  SSBBSSSSDD','    SS']
+  ['      HHHH','  WWHHAAAHHHH',' SAAABBACCGGGH','DSHSBBSAGGGGGSWH','DSBABBSAAAABBBAR',' SBBDDSBBBBSSSD','  SSBBSSSSDD','    SS'],
+  // Warden behind a tall curved shield, held by two arms.
+  [
+    '                   WWH',
+    '    WWWWWH          HACC',
+    '   HAAAAABHHHHHHHHH  HACG',
+    '    SSSBBBDDDDDDDDSS  ACG',
+    '  WWWWAAWWH       SSHHACGG',
+    ' HAAHHHHAAAWWH       DHACG',
+    'DSBBSSSBBACCCGGH      HACGG',
+    'DSGGCGSBBAGGGGGSHHHHHHHACGG',
+    'DSBBSSSBBBSSSSSD      HACGG',
+    ' SDDDDDBBBBBD        DHACG',
+    '  SSSSBBSSH       SSHHACGG',
+    '    HHHBBBHHHHHHHHSS  ACG',
+    '   SAAAAABDDDDDDDDD  SACG',
+    '    SSSSSD          SACC',
+    '                   SSS'
+  ],
+  // Snare with two long prongs around an open emitter.
+  [
+    '         WWWWWWWWH',
+    '     HHHHAAAAAAAAAWWWH',
+    '    SAAAABBBBBBBBBAAAAAHH',
+    '    HAABSSDDDDDDDSSSBBBBBCC',
+    '  WWWAAWH            SSSSCG',
+    ' SAAHHAAAWH',
+    'DSBSSSBACCGGWHHHHH',
+    'DSGCGGSAGGGGGSAACCCCC',
+    'DSBSSSBBSSSSDDSSSS',
+    ' SDDDDBBBDS',
+    '  SSSBBSH            HHHHCG',
+    '    HBBBSSHHHHHHHHHHAAAAACC',
+    '    SBBBBAAAAAAAAABBBBBSS',
+    '     SSSSBBBBBBBBBDDDD',
+    '         SSSSSSSSS'
+  ],
+  // Prospector with ore pods and a banded drill.
+  [
+    '    HHHHH  HHHHH',
+    '   HOOWOOHHOWOOOH',
+    '   SOOOWOSSOOOWOS  WWWH',
+    '    SSSSS  SSSSS HHACCGH',
+    '  WWWWWWWWWWWWWWWAAACGGGH',
+    ' HAAAASAAAASAAAASAAAASSSSWH',
+    'DSAAHHHSHHHHSHHHAAAAHWWHHWWH',
+    'DSGBBSSDSSSSDSSSBBBBSHHSSHHSHHWWW',
+    'DSGBBBBDBBBBDBBBBDBBSWWSSWWS',
+    ' SDDBBBDBBBBDBBBBDBBDSSSDSS',
+    '  SSSDDDDDDDDDDDDDDDDD',
+    '    HHHHH  HHHHH',
+    '   HOOOOOHHOOOOOH',
+    '   SOOOOOSSOOOOOS',
+    '    SSSSS  SSSSS'
+  ],
+  // Flak with four stacked barrels.
+  [
+    '   WWWH',
+    '  HAAAAHH  HHHHHW',
+    '  SABBBAAHWSSSSSRR',
+    '   SDDDBBAAS',
+    ' HHHHWWWAAAAH  HHHHHHHHW',
+    'SAAAHHHAAACCHWWSSSSSSSSRR',
+    'DRDRSSBAACGGGAABB',
+    'DRDRSSBAAGGGGAABB',
+    'SBBBHHHBBBGGHWWHHHHHHHHW',
+    ' SSSSDDDBBBBS  SSSSSSSSRR',
+    '   SDDDBBAAS',
+    '  SABBBAAHWHHHHHW',
+    '  HBBBBSS  SSSSSRR',
+    '   SSSS'
+  ],
+  // Shielder inside its emitter ring.
+  [
+    '        HHHHHH',
+    '      HHCCCCCCHH',
+    '     HCCSSSSSSCCH',
+    '    HCS WWWWH SCH',
+    '  RR C HAAAAAH SCH',
+    ' SAAHHHAABBBAAHHCH',
+    'DRDAAAAABCCBBAAAWCCCC',
+    'DRDBBBBBBGGBBAAASCGGG',
+    ' SBBSSSBBDDDBBSSCH',
+    '  RR C SBBBBBS SCH',
+    '    HCS SSSSS SCH',
+    '     HCCSSSSSSCCH',
+    '      HHCCCCCCHH',
+    '        HHHHHH'
+  ],
+  // Sniper built around one long barrel.
+  [
+    '   RRH',
+    '   SAAAH',
+    '    SBAAAH',
+    '  HHHHBAAAWWH',
+    ' SAAAAAAAAACCGH         WR',
+    'DRDBBSSBBBAGGGSHHHHHHHHHWR',
+    'DRDBBDDBBBBBBBSSSSSSSSSSWR',
+    ' SBBBBBBBBBSSSDD         SR',
+    '  SSSSSBBDDD  S',
+    '    SBBBD     S',
+    '   SAABD',
+    '   RRS'
+  ],
+  // Thief with a full hold and two claws.
+  [
+    '            HHHHH',
+    '   DDDDD  HAAAAAAH',
+    '  DOOOOODHABBBSSSAAH',
+    ' DOOWOOOODBDD    SSAR',
+    ' DOWOOOOODAWWH     SR',
+    'DRDOOOOODAAACCGH',
+    'DRDDDDDDDBBAGGGGW',
+    'DRDBBBBBBBBAGGGGW',
+    'DRSSSBBBBBBBSGGH',
+    ' SBBBBBBBAABBS     SR',
+    '  SSSSSSSABDD    SSAR',
+    '          SABBBSSSAAH',
+    '           SAAAAAAS',
+    '            SSSSS'
+  ]
 ];
 const paints=[
   ['#29eaff','#118bb6'],['#ffb226','#c7551f'],['#b28bff','#6753c4'],
-  ['#41f1b3','#118c81'],['#ff8bdf','#ab4393'],['#ff465b','#99243f'],['#ffa048','#aa4b34']
+  ['#41f1b3','#118c81'],['#ff8bdf','#ab4393'],['#ff465b','#99243f'],['#ffa048','#aa4b34'],
+  ['#86a9ff','#3f5cc0'],['#c3f04f','#5c9a34'],['#d9a271','#8c5a3e'],
+  ['#ff7a3d','#a8401f'],['#ff6fae','#a03368'],['#ff465b','#99243f'],['#e8557a','#8e2a4c']
 ];
 const textures=new Map();
 function hullTexture(id,elite=false,flash=false){
@@ -121,7 +243,7 @@ function hullTexture(id,elite=false,flash=false){
   const g=surface.getContext('2d');
   const [A,B]=paints[id];
   const colors={A,B,D:'#191633',S:'#434370',H:'#9daacc',W:'#fff9e9',R:elite?'#ffcd42':'#ff5746',
-    C:'#87ffff',G:'#087699'};
+    C:'#87ffff',G:'#087699',O:'#ffe14d'};
   for(const border of [true,false]){
     rows.forEach((line,y)=>[...line].forEach((ch,x)=>{
       if(ch===' ')return;
@@ -157,16 +279,16 @@ function cloakTexture(id,phase){
   return surface;
 }
 function ship(id,x,y,z,blink=false,engine=true){
-  const elite=engine&&id<5&&z>6;
-  const sprite=hullTexture(id,elite,blink);
-  const scale=!engine?Math.min(5,Math.floor(164/sprite.width)):z===2?1:id===5?(z>5?5:3):id===6?5:elite?4:3;
+  const elite=engine&&id!==5&&id!==6&&id<10&&z>6;
+  const foe=id===5||id>9,sprite=hullTexture(id,elite,blink);
+  const scale=!engine?Math.min(5,Math.floor(164/sprite.width)):z===2?1:id===5?(z>5?5:3):id===6?5:foe?4:elite?4:3;
   const w=sprite.width*scale,h=sprite.height*scale;
   c.save();
   c.translate(Math.round(x),Math.round(y));
-  if(id===5)c.scale(-1,1);
+  if(foe)c.scale(-1,1);
   if(engine){
     const t=reduced?0:performance.now()/72+x*.017;
-    const jet=id===5?'#ff4164':'#36e7ff';
+    const jet=foe?'#ff4164':'#36e7ff';
     const ports=id===4?[-5,0,5]:[0];
     for(const dy of ports){
       const tail=-Math.floor(w/2)+2*scale;

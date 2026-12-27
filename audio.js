@@ -75,20 +75,28 @@ const sound=(()=>{
     speaker.onended=()=>{if(current===speaker){speaker=null;apply()}};
   }
   function forecast(r){
-    const cue={2:'pod',3:'ram',6:'jam',9:'shield'}[r.wave]||(stalkers(r)?'stalker':[5,8].includes(r.wave)||routeOf(r)===0?'pod':null);
+    const cue={3:'ram',6:'jam',9:'shield'}[r.wave]||(stalkers(r)?'stalker':skiffDue(r)?'pod':null);
     if(!cue||!loading)return;
     const token=warning={};
     loading.then(()=>{if(warning===token)speak(cue)});
   }
-  function reset(){
+  let echoes=[];
+  function quiet(){
     warning=null;stopVoice();mode(false);
   }
-  function effect(name,gain=1,spacing=0,delay=0){
+  function hush(){
+    for(const source of echoes)source?.stop();
+    echoes=[];
+  }
+  function reset(){
+    quiet();hush();
+  }
+  function effect(name,gain=1,spacing=0,delay=0,rate=1){
     if(!ctx||levels.muted||document.hidden)return;
     const now=ctx.currentTime;
     if(now-(last[name]??-1)<spacing)return;
     last[name]=now;
-    play(name,'effects',gain,.95+Math.random()*.1,delay);
+    return play(name,'effects',gain,rate*(.95+Math.random()*.1),delay);
   }
   function notes(pitches,step=.075,length=.18){
     if(!ctx||levels.muted||document.hidden)return;
@@ -115,15 +123,24 @@ const sound=(()=>{
   function launch(){
     warning=null;stopVoice();mode(true);effect('launch',.88);
   }
+  function jump(){effect('launch',.5,0,0,.7)}
+  function alarm(){notes([196,147,196,147],.17,.24)}
+  // Small blasts run along the hull before it goes up.
+  function rupture(){
+    hush();
+    [[.4,0,1.3],[.45,.2,1.15],[.5,.42,1],[1,.95,.62],[.6,1.2,.45]].forEach(([gain,delay,rate])=>echoes.push(effect('blast',gain,0,delay,rate)));
+  }
   function combatFrame(state,before){
     if(state.shots.some(s=>s.age<=state.tick-before.tick))effect('gun',.36,.135);
-    if(state.fx.some(f=>f.age<=state.tick-before.tick))effect('blast',.58,.16);
+    const fresh=state.fx.filter(f=>f.size&&f.age<=state.tick-before.tick);
+    if(fresh.some(f=>f.size===3))rupture();
+    else if(fresh.length)effect('blast',fresh.some(f=>f.size===2)?.62:.42,.16);
     if(state.prevented>before.prevented)effect('save',.88);
     if(state.damage>before.damage&&!before.damage&&!state.done)speak('breach');
     if(state.order?.result&&!before.resolved)notes([294,147],.09);
   }
   function finish(r){
-    reset();
+    quiet();
     if(!r.hull)speak('loss');
     else if(r.wave===waveCount)speak('escape');
     else notes([440,587,880]);
@@ -135,5 +152,5 @@ const sound=(()=>{
     if(document.hidden)ctx.suspend().catch(()=>{});
     else unlock();
   });
-  return {levels,set,forecast,launch,roll,notes,combatFrame,finish,reset,speak};
+  return {levels,set,forecast,launch,roll,notes,combatFrame,jump,alarm,rupture,hush,finish,reset,speak};
 })();

@@ -31,14 +31,16 @@ test('same boarding wave can disable, be screened, or cost one engineer repair',
   }
 });
 test('a reserve engineer cannot rescue a boarded ship',()=>{
-  const r=start(7);r.wave=5;r.rescue=true;
+  const r=start(7);r.wave=2;r.rescue=true;
   r.fleet=[0,0,0,4,0,1,3].map(type=>({type,rank:1}));
   assert.equal(battle(r).pod.rescue,false);
 });
 const {dockPreview,offers,nextWave}=require('./fleet');
 test('the dock forecast matches the next offer, banking and shortfall',()=>{
   const r=start(14);
-  r.credits=0;r.spins=0;
+  assert.equal(dockPreview(r).name,'Hire');
+  // Past wave 1 the ship for hire is known.
+  r.wave=2;r.credits=0;r.spins=0;
   assert.equal(dockPreview(r).short,1);
   r.spins=1;
   const view=dockPreview(r);
