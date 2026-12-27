@@ -1,0 +1,62 @@
+const menu=document.getElementById('pause');
+const menuButton=button('Pause game',260,0,205,61,()=>pauseGame());
+const saves=params.has('seed')?null:runStore({
+  getItem:k=>localStorage.getItem(k),
+  setItem:(k,v)=>localStorage.setItem(k,v),
+  removeItem:k=>localStorage.removeItem(k)
+});
+let launchState=null,started=false;
+function checkpoint(){
+  menuButton.disabled=!!suspended||phase==='choice'||phase==='end';
+  if(!saves||suspended)return;
+  if(phase==='end'){saves.write(null);started=false;return}
+  if(!started)return;
+  const stage=phase==='choice'?(b?.done?'equipment':'launch'):phase==='spin'?'pick':phase;
+  if(stage==='battle'&&!b.tick)launchState=structuredClone(run);
+  const state=['battle','report','equipment'].includes(stage)?launchState:run;
+  if(!state)return;
+  saves.write({phase:stage,run:state,row,held:row.map((_,i)=>!!held[i]),preferred,turn,speed,news});
+}
+function resumeGame(){
+  const data=saves?.load();
+  if(!data){
+    if(saves&&firstVisit())beginLesson();else update();
+    return;
+  }
+  started=true;
+  ({run,row,held,preferred,turn,speed,news,phase}=data);
+  used=left()===0;
+  if(phase==='launch')return deploy();
+  if(['battle','report','equipment'].includes(phase)){
+    launchState=structuredClone(run);
+    b=battle(run);
+    if(phase==='battle'){
+      update();pauseGame('BATTLE READY');return;
+    }
+    // Replay into a new run object so credits and repairs apply exactly once.
+    while(!b.done&&b.tick<1100)tick(run,b);
+    if(phase==='equipment')return between();
+  }
+  update();
+  pauseGame('RUN SAVED');
+}
+function pauseGame(heading='PAUSED'){
+  if(menuButton.disabled||panel.open||mixer.open||menu.open)return;
+  menu.querySelector('h2').textContent=heading;
+  menu.querySelector('#summary').textContent='Wave '+run.wave+' / '+waveCount+(routeOf(run)==null?'':'    ·    '+routes[routeOf(run)][0])+'    ·    Hull '+run.hull+'/12    ·    '+run.credits+' CR    ·    Seed '+run.seed;
+  menu.querySelector('#saveStatus').textContent=saves?saves.status:'Seeded practice. Autosave off.';
+  menu.querySelector('#restart').textContent='New run';
+  menu.querySelector('#resume').textContent=heading==='BATTLE READY'?'Replay battle':'Resume run';
+  menu.showModal();
+  menu.querySelector('#resume').focus();
+}
+menu.querySelector('#resume').onclick=()=>menu.close();
+menu.onclose=()=>{previous=performance.now();if(phase==='battle'&&b.tick===0)sound.launch()};
+menu.querySelector('#restart').onclick=e=>{
+  if(e.target.textContent==='New run'){
+    e.target.textContent='Discard run and restart';
+    menu.querySelector('#resume').focus();return;
+  }
+  saves?.write(null);started=false;menu.close();
+  run=start(seedOf());row=[0,1,2,4];preferred=0;turn=false;used=false;ready();
+};

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flare Tug</title>
+<style>
+body{margin:0;height:100dvh;background:#050419;display:grid;place-items:center}
+main{width:min(100vw,177.68dvh);position:relative;aspect-ratio:1672/941}
+canvas{width:100%;display:block;image-rendering:pixelated}
+button{position:absolute;background:transparent;border:0;cursor:pointer;touch-action:manipulation}
+button:hover:enabled,button:focus-visible{outline:3px solid #65ffbb;outline-offset:-4px}
+button:active{background:#ffdf8a44}
+output{position:absolute;width:1px;height:1px;overflow:hidden}
+main{container-type:inline-size}
+dialog{background:#0b1528;color:#fff0cd;font:bold 1.65cqw monospace;border:.4cqw solid #cbb991;padding:1.75cqw 2.5cqw;width:77%;box-shadow:0 0 0 .45cqw #161324;outline:1px solid #392e2a;box-sizing:border-box}
+dialog::backdrop{background:#050419af}
+dialog h2,dialog p{margin:0 0 1.1cqw}
+dialog h2{color:#62ffad;font-size:2.1cqw}
+dialog button{position:static;color:inherit;background:#20354b;font:inherit;padding:.62cqw .92cqw;border:2px solid #48627e}
+dialog button[aria-pressed=true]{color:#091628;background:#ffbf45}
+dialog button:disabled{opacity:.55;cursor:default}
+dialog .line{display:flex;gap:.65cqw;align-items:center;margin:.9cqw 0}
+dialog .line span{width:13cqw;color:#5feaff}
+dialog .line button{flex:1}
+dialog footer{display:flex;justify-content:space-between;align-items:center;border-top:2px solid #48627e;padding-top:1cqw;margin-top:1cqw}
+dialog footer button{background:#a92122;padding:.8cqw 2cqw}
+dialog small{font-size:1.4cqw;color:#5feaff}
+dialog .option{display:flex;width:100%;margin:.9cqw 0;justify-content:space-between;text-align:left;padding:1.45cqw;gap:2cqw;align-items:center;color:#ffbf45}
+dialog .option small{width:64%;color:#fff0cd;line-height:1.5}
+dialog .option span{display:block}
+dialog .option span:first-child:not(:last-child){color:#ff9a8d}
+dialog .option span+span{color:#64ffad}
+dialog{max-height:83dvh;overflow:auto}
+dialog header,dialog .slots{display:flex;align-items:center;justify-content:space-between;gap:.6cqw}
+dialog .slots{display:grid;grid-template-columns:7cqw repeat(3,minmax(0,1fr));margin:1cqw 0}
+dialog .slots b{grid-row:1;align-self:start;color:#ffbf45;font-size:1.35cqw}
+dialog .slots button{display:grid;grid-template-columns:4cqw 1fr;column-gap:.45cqw;align-items:center;font-size:1.16cqw;text-align:left;white-space:nowrap;padding:.7cqw .45cqw}
+dialog .slots img{grid-row:1/3}
+dialog .slots small,dialog section small{display:block;font-size:1.2cqw;line-height:1.6}
+dialog .slots button[aria-pressed=true] small{color:#18113a}
+dialog .active{color:#62ffad}
+dialog section{margin:1cqw 0}
+dialog footer{gap:1cqw}
+dialog header h2{margin:0}
+dialog header small{flex:1;text-align:center}
+#roster footer small{flex:1}
+#feed{background:#20354b}
+#more{display:block;color:#fff0cd;margin-top:.25cqw;width:100%;text-align:center}
+dialog .slots img{object-fit:contain;width:4cqw;height:3.3cqw;image-rendering:pixelated}
+button.target{outline:.32cqw solid #ff99dc;outline-offset:-.3cqw;border-radius:.9cqw;box-shadow:0 0 0 .22cqw #351534;animation:signal 1s ease-in-out infinite alternate}
+@keyframes signal{to{box-shadow:inset 0 0 1.6cqw #ff99dc,0 0 1.1cqw #ff99dc}}
+@media(prefers-reduced-motion:reduce){button.target{animation:none}}
+#mixer{width:53%}
+#mixer label{display:grid;grid-template-columns:9cqw 1fr;align-items:center;margin:2.2cqw 0}
+#mixer input{width:100%;accent-color:#62ffad;cursor:pointer}
+#mixer button{padding:.8cqw 1.6cqw}
+#pause{width:63%;line-height:1.55}
+#pause #summary{color:#ffbf45}
+#pause footer button:first-child{background:#204444;border-color:#62ffad}
+.pad :is(button,input):focus,dialog :is(button,input):focus-visible{outline:3px solid #fff9a6;outline-offset:-3px;box-shadow:inset 0 0 0 5px #10192a}
+main>button:focus-visible{outline-color:#fff9a6;box-shadow:inset 0 0 0 6px #10192a}
+@media(max-width:950px),(max-height:520px){
+  dialog,#pause,#mixer{width:93%;max-height:91dvh;font-size:max(15px,1.9cqw)}
+  dialog small,dialog .slots small,dialog section small,dialog .slots b{font-size:max(12px,1.5cqw)}
+  dialog .slots button,dialog .slots small{font-size:1.46cqw}
+  dialog h2{font-size:max(17px,2.4cqw)}
+  dialog button{min-height:32px}
+  #mixer label{grid-template-columns:6em 1fr}
+}
+@media(max-width:950px),(max-height:520px){
+  dialog:has(#roster){max-height:96dvh;padding:1.2cqw 1.8cqw}
+  dialog:has(#roster) button{min-height:0}
+  dialog:has(#roster) header, #roster footer{font-size:1.9cqw}
+  dialog header h2{font-size:2.4cqw}
+  dialog header small,#roster footer small,#roster .line small{font-size:1.65cqw}
+  #roster .slots b{font-size:1.45cqw}
+}
+</style>
+<main><canvas width="1672" height="941" aria-label="Flare Tug. Left and right select a group. P pauses the game. V mutes audio. T starts or skips training. E opens the escort drill on wave 1. G turns a matching ship back. M manages the fleet. Space spins and recruits. L launches and S opens the shop. Hold with 1 to 4, respin with R, toggle speed with F."></canvas>
+<output aria-live="polite"></output><dialog aria-label="Fleet upgrades"></dialog>
+<dialog id="mixer" aria-labelledby="audioTitle">
+<header><h2 id="audioTitle">AUDIO</h2><button id="mute">Mute [V]</button></header>
+<label>Music<input type="range" name="music" min="0" max="100"></label>
+<label>Effects<input type="range" name="effects" min="0" max="100"></label>
+<label>Voice<input type="range" name="voice" min="0" max="100"></label>
+<button id="closeMixer">Back to game</button>
+</dialog>
+<dialog id="pause" aria-labelledby="pauseTitle">
+<h2 id="pauseTitle">PAUSED</h2>
+<p id="summary"></p>
+<p><small id="saveStatus"></small></p>
+<p>Space spin/take · ← → select · 1–4 hold · R respin · G turn back</p>
+<p><small>D-pad move · A select · B back · X launch/respin · Y turn back</small></p>
+<p>Fleet [M] &nbsp; Shop [S] &nbsp; Launch [L] &nbsp; Speed [F] &nbsp; Mute [V]</p>
+<footer><button id="resume">Resume run</button><button id="restart">New run</button></footer>
+</dialog></main>
+<script>/* game */</script>
+</html>

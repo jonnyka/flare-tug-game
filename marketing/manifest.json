@@ -1,0 +1,34 @@
+{
+  "slots": [
+    {
+      "slot": "starfield-video",
+      "file": "dist/starfield/flare-tug-demo.mp4",
+      "source": "marketing/film/render.js video, seed 540, stepped game frames, 1920x1080, 60 fps",
+      "note": "One run through all nine waves. The last roll is played twice."
+    },
+    {
+      "slot": "starfield-subtitles",
+      "file": "dist/starfield/flare-tug-demo.en.srt",
+      "source": "marketing/film/subtitles.js",
+      "note": "Pilot lines and key sounds, timed from the film."
+    },
+    {
+      "slot": "starfield-pdf",
+      "file": "dist/starfield/flare-tug-pitch.pdf",
+      "source": "marketing/deck/build.js",
+      "note": "Seven pages. The shots are film frames, so rebuild it after the film."
+    },
+    {
+      "slot": "starfield-cover",
+      "file": "dist/starfield/flare-tug-cover.png",
+      "source": "Kept from the first package",
+      "note": "marketing/film/logo.png is cut from this image."
+    },
+    {
+      "slot": "starfield-entry-text",
+      "file": "dist/starfield/flare-tug-entry.txt",
+      "source": "marketing/entry.txt, filled in by marketing/package.js",
+      "note": "Title, summary, technologies, prize answer and YouTube text."
+    }
+  ]
+}

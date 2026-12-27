@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Flare Tug</title>
+<style>
+@page{size:1920px 1080px;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:monospace;color:#fff0cd;background:#09072c}
+section{position:relative;width:1920px;height:1080px;padding:84px 96px;overflow:hidden;background:#09072c;break-after:page}
+section:last-child{break-after:auto}
+.cover{padding:0}
+.cover img{width:1920px;height:1080px;object-fit:cover;display:block}
+h1{margin:0 0 48px;font-size:68px;line-height:1.12;color:#fff0cd}
+h2{margin:0 0 12px;font-size:36px;color:#ffbf45}
+p{margin:0;font-size:29px;line-height:1.42}
+img{display:block;image-rendering:auto}
+.cols{display:grid;gap:56px}
+.two{grid-template-columns:1fr 1fr}
+.three{grid-template-columns:repeat(3,1fr)}
+.shot{width:100%;border:4px solid #4b4680}
+.lost{border-color:#ff5566}.won{border-color:#62ffad}
+.lost+h2{color:#ff5566}.won+h2{color:#62ffad}
+.shot+h2{margin-top:28px}
+table{width:100%;border-collapse:collapse;font-size:29px;line-height:1.35}
+td{padding:20px 28px 20px 0;vertical-align:top;border-top:3px solid #2b2766}
+td:first-child{width:400px;color:#ffbf45;font-weight:bold;font-size:32px}
+tr:last-child td{border-bottom:3px solid #2b2766}
+.stack p+h2{margin-top:36px}
+code{color:#5feaff;font:inherit}
+.built td{padding-top:38px;padding-bottom:38px;font-size:32px}
+.built td:first-child{font-size:36px}
+</style>
+<section class="cover"><img src="cover.jpg"></section>
+
+<section>
+  <h1>Get the tug through nine waves</h1>
+  <div class="cols" style="grid-template-columns:1090px 1fr">
+    <img class="shot" src="roll.jpg">
+    <div class="stack">
+      <h2>Spin</h2><p>Hold a pair and respin the other reels for a third ship. Three alike add a carrier.</p>
+      <h2>Recruit</h2><p>Take one group. Three ships of the same type and rank merge into a stronger one.</p>
+      <h2>Launch</h2><p>Six ships fight on their own. Damage to the tug carries into the next wave.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h1>Would you break a jackpot?</h1>
+  <div class="cols two">
+    <div><img class="shot lost" src="lost.jpg"><h2>Keep the jackpot</h2><p>Three fighters and a carrier join the fleet. Two stalkers reach the tug and the run ends.</p></div>
+    <div><img class="shot won" src="won.jpg"><h2>Turn one fighter back</h2><p>The fighter and the carrier leave the fleet and guard the tug. Each stops one stalker. The convoy escapes.</p></div>
+  </div>
+  <p style="margin-top:44px">Both battles use wave 9 of seed 540, with the same fleet and the same roll.</p>
+</section>
+
+<section>
+  <h1>Pick a route after waves 3 and 6</h1>
+  <table>
+    <tr><td>Relay Belt</td><td>A boarding pod attacks every wave.</td><td>+1 spin per wave</td></tr>
+    <tr><td>Glass Shoals</td><td>Glass plates absorb the first hits on every enemy.</td><td>A salvaged ship after each wave</td></tr>
+    <tr><td>Silent Reach</td><td>A stalker every wave. Only an escort stops it.</td><td>+2 credits per wave</td></tr>
+  </table>
+  <h1 style="margin:72px 0 36px;font-size:52px">Bosses give an order you can counter</h1>
+  <table>
+    <tr><td>Wave 3, Ram</td><td>Speeds up if the ship in slot 1 falls.</td><td>Put 5 armor in slot 1</td></tr>
+    <tr><td>Wave 6, Blackout</td><td>Jams the rear guns for 5 seconds.</td><td>Put an engineer in slot 4</td></tr>
+    <tr><td>Wave 9, Aegis</td><td>Halves enemy damage taken for 3 seconds.</td><td>Launch with a spin left</td></tr>
+  </table>
+</section>
+
+<section>
+  <h1>The pilot warns you before launch</h1>
+  <div class="cols" style="grid-template-columns:1090px 1fr">
+    <img class="shot" src="swap.jpg">
+    <div class="stack">
+      <h2>“Blackout incoming. Engineer to slot four.”</h2><p>The line plays before wave 6. Swap an engineer into slot 4 and the rear guns keep firing.</p>
+      <h2>ElevenLabs in the game</h2><p>Ten pilot lines, five sound effects and one music loop. All 16 clips play offline.</p>
+      <h2>Playing muted</h2><p>The forecast shows the same warning and the same counter.</p>
+    </div>
+  </div>
+</section>
+
+<section class="built">
+  <h1>How it was built</h1>
+  <table>
+    <tr><td>Jonny</td><td>Directed the design, chose the look and tested the builds. Spinning felt automatic in an early build, so a jackpot can now be traded for protection.</td></tr>
+    <tr><td>OpenAI Codex</td><td>Wrote the base game, the ship renderer, seeded combat, saves, controls and tests, and generated the cockpit art.</td></tr>
+    <tr><td>Claude Code</td><td>Added routes, stalkers and the late-wave balance with their tests. It also edited the game text and built the video from replayed game frames.</td></tr>
+    <tr><td>ElevenLabs</td><td>Eleven Flash v2.5 voices the pilot. Eleven Music and Sound Effects supply the score and the combat sounds.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h1>One offline HTML file, no packages</h1>
+  <div class="cols two">
+    <div class="stack">
+      <h2>Rules</h2><p><code>fleet.js</code> holds rolls, recruiting, routes and combat. It never touches the page, so tests and simulations run the same code as the game.</p>
+      <h2>Seeds</h2><p>The same seed and choices give the same run. Saves store the decisions, and an interrupted battle replays from launch.</p>
+      <h2>Drawing</h2><p><code>ships.js</code> builds every ship sprite in code. <code>bridge.js</code> draws the cockpit on one canvas.</p>
+    </div>
+    <div class="stack">
+      <h2>Checks</h2><p>43 automated tests pass. A script plays all nine waves in Chromium, Firefox and WebKit with pad, keyboard and pointer input.</p>
+      <h2>Balance</h2><p>Scripted players run 300 seeds. One that never escorts wins 75% of them, and one that turns ships back wins 80%.</p>
+      <h2>Try the opening of the video</h2><p>Add <code>?seed=540</code> to the address. Spin, hold reels 2 and 3, then respin for three fighters and a carrier.</p>
+    </div>
+  </div>
+</section>

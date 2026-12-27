@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+html,body{margin:0;background:#09072c;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#09072c}
+#view{position:absolute;z-index:0;left:0;top:0;width:1920px;height:960px;overflow:hidden}
+.game{position:absolute;left:0;top:0;width:1672px;height:941px;transform-origin:0 0;visibility:hidden}
+.game.on{visibility:visible}
+.game.top{z-index:1}
+#R,#grade{z-index:2}
+iframe{width:1672px;height:941px;border:0;display:block}
+.game canvas{position:absolute;left:0;top:0;width:1672px;height:941px;display:none}
+#band{position:absolute;left:0;top:960px;width:1920px;height:120px;background:#0b0a26}
+#track,#title,#grade{position:absolute;left:0;top:0}
+#title{z-index:1}
+#R canvas{filter:saturate(.45) contrast(1.12)}
+#caption{position:absolute;left:0;top:44px;width:1920px;text-align:center;font:bold 40px monospace;color:#fff0cd;white-space:pre}
+#caption b{color:#ffbf45}
+</style>
+<div id="stage">
+  <div id="view">
+    <div class="game" id="A"><iframe></iframe></div>
+    <div class="game" id="B"><iframe></iframe></div>
+    <div class="game" id="R"><canvas width="1115" height="627"></canvas></div>
+    <canvas id="grade" width="1920" height="960"></canvas>
+  </div>
+  <div id="band"><canvas id="track" width="1920" height="120"></canvas><div id="caption"></div></div>
+  <canvas id="title" width="1920" height="1080"></canvas>
+</div>
+<script src="film.js"></script>

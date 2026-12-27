@@ -1,0 +1,13 @@
+{
+  "frame": [1672, 941],
+  "palette": {
+    "space": "#09072c", "shade": "#18113a", "mint": "#62ffad",
+    "ice": "#5feaff", "paper": "#fff0cd", "amber": "#ffbf45",
+    "danger": "#ff5566", "purple": "#9464fd"
+  },
+  "key": "upper left, cool white #e0eeff",
+  "shadow": "#18113a",
+  "fog": {"color":"#09072c","distance":null},
+  "outline": {"enabled":true,"pixels":2},
+  "post": ["nearest-neighbor"]
+}

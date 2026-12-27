@@ -1,0 +1,36 @@
+PROJECT TITLE
+Flare Tug
+
+SUMMARY
+Would you break a jackpot to save your convoy? Spin four reels, recruit a fleet and escort a tug through nine waves. Turn one matching ship back and the bonus carrier follows it. You lose both recruits, but each escort stops an enemy your guns cannot hit.
+
+TECHNOLOGIES
+OpenAI Codex, Claude Code, ElevenLabs (Eleven Flash v2.5, Eleven Music, Sound Effects), Whisper, JavaScript, HTML Canvas, Web Audio, Node.js, Playwright, FFmpeg.
+
+ELEVENLABS PRIZE ANSWER
+Flare Tug uses ElevenLabs to give players a tactical warning while they can still act. On wave 6 the pilot says “Blackout incoming. Engineer to slot four.” Move an engineer into that slot before launch and the rear guns keep firing. When a stalker appears, the pilot tells you that guns cannot track it and asks for an escort. The forecast shows the same counters for players who mute audio.
+
+We generated ten cockpit lines with Eleven Flash v2.5 and the Sarah voice and verified the spoken words with Whisper. ElevenLabs Sound Effects supplied the reel stops, launch, weapons, explosions and interceptions, and Eleven Music supplied the original instrumental loop. The music dips under speech and opens up in combat. All 16 clips play offline. The video shows the stalker warning at {stalkers} and the engineer swap at {blackout}. Eleven Music also scored the video, and the edit cuts that score to its scenes.
+
+HOW AI WAS USED
+I directed the design and tested playable iterations. Codex wrote the base game with its seeded combat, controls, saves, pixel ship renderer and tests, and generated the cockpit background. Claude Code added the routes, stalkers and late-wave balance with their tests and simulations, and edited the game text. It also wrote the tool that renders the video from the game itself. ElevenLabs created the music, voice and effects. The game runs without a hosted model.
+
+ORIGIN AND REUSE
+I began the original Flare Tug prototype on December 17, 2026, during the build window and before I learned of the event. The entry builds on its cockpit, reel controls and fleet combat. For the event I moved the prototype’s turn-around order onto matching reels, then added an escort drill, three boss orders, routes, stalkers, ElevenLabs audio, save recovery and controller support. Slotbound inspired the idea of recruiting through reels. The public repository is a snapshot without the private development history.
+
+YOUTUBE TITLE
+Flare Tug | Would you break a jackpot to save the convoy?
+
+YOUTUBE DESCRIPTION
+One run through nine waves. The last roll is a jackpot. Keep it and the convoy is lost. Rewind, turn one fighter back, and the convoy gets home.
+
+00:00 One tug and the first jackpot
+{fork} A route and the first escort
+{blackout} The pilot's warning before the wave 6 boss
+{final} The last wave
+{rewind} The same roll again
+
+Every battle is the browser build replaying one set of choices on seed 540. Some rolls are left out and several battles are sped up. Music, pilot voice and effects created with ElevenLabs. Built with OpenAI Codex and Claude Code. The soundtrack includes AI-generated audio.
+
+JUDGE QUICK START
+Open the demo in a desktop browser. Start with the short tutorial, or skip it and press E on wave 1. In the drill, take the triple, replay, then press G before taking the same roll. Press T or Escape to return. Press V to mute. To play the opening of the video, add ?seed=540 to the address, spin, hold reels 2 and 3 and respin.
