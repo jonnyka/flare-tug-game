@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {start,drawReels,recruit,battle,tick}=require('./fleet');
+const {start,drawReels,recruit,battle,tick,breachLoss}=require('./fleet');
 test('ships merge and the jackpot carrier launches again next wave',()=>{
   const r=start(7);
   const a=recruit(r,[0,0,3,0],0);
@@ -115,4 +115,46 @@ test('a breach costs carried spins even after repairs, but never victory credits
     nextWave(r);
     assert.equal(r.spins,guarded?4:2);
   }
+});
+// A battle with fixed targets, no other guns and one ship that is about to fire.
+function range(type,path,targets,others=[]){
+  const r=start(5);r.wave=3;r.branches[type]=path;for(const [t,p] of others)r.branches[t]=p;
+  r.fleet=[{type,rank:2},...others.map(([t])=>({type:t,rank:2}))];
+  const b=battle(r);
+  for(const u of b.units.slice(1))u.cool=1e9;
+  const model=b.enemies[0];
+  b.enemies.splice(0,b.enemies.length,...targets.map(t=>({...model,armored:false,skiff:false,boss:false,plates:0,speed:0,hp:1e6,max:1e6,...t})));
+  return {r,b,lost:()=>b.enemies.map(e=>1e6-e.hp)};
+}
+test('a Lancer shot also hits one ship behind and hits bosses twice as hard',()=>{
+  const {r,b,lost}=range(2,0,[{x:700,y:277},{x:800,y:277},{x:900,y:277}]);
+  for(let n=0;n<34;n++)tick(r,b);
+  const [first,second,third]=lost();
+  assert.ok(first>0);assert.equal(second,first);assert.equal(third,0);
+  const boss=range(2,0,[{x:700,y:277,boss:true}]);
+  for(let n=0;n<34;n++)tick(boss.r,boss.b);
+  assert.equal(boss.lost()[0],2*first);
+});
+test('an Armorer adds a quarter to the damage of every ship while active',()=>{
+  const total=others=>{const {r,b,lost}=range(1,0,[{x:700,y:277}],others);for(let n=0;n<70;n++)tick(r,b);return lost()[0]};
+  const medic=total([[3,0]]),armorer=total([[3,1]]);
+  assert.ok(medic>0);assert.ok(Math.abs(armorer/medic-1.25)<.01);
+});
+test('an active Medic takes 1 off every breach, a fallen one does not',()=>{
+  const medic={type:3,path:0,armor:9};
+  for(const [e,loss] of [[{},2],[{stalker:true},3],[{boss:true},4]]){
+    assert.equal(breachLoss([],e),loss);
+    assert.equal(breachLoss([medic,medic],e),loss-1);
+    assert.equal(breachLoss([{...medic,armor:0},{...medic,path:1}],e),loss);
+  }
+});
+test('the salvage coil speeds carriers up at most once every 10 ticks',()=>{
+  const r=start(33);r.wave=9;r.perks=[0,1];r.fleet=[{type:4,rank:4},{type:4,rank:4},{type:4,rank:4}];
+  const b=battle(r);
+  let last=-10,pulses=0;
+  while(!b.done&&b.tick<400){
+    const before=b.coil;tick(r,b);
+    if(b.coil!==before){assert.ok(b.tick-last>=10);last=b.tick;pulses++}
+  }
+  assert.ok(pulses>3);
 });

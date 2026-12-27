@@ -417,11 +417,14 @@ function drawEnemies(enemies){
 }
 let crowded=false;
 const turning=()=>turn?selection().count===3?2:1:0;
+// Pods land before the stalkers, so a ship that a pod disables does not count.
+const stalkerLoss=({units,pod})=>breachLoss(units.filter((s,i)=>!pod||pod.screen>=0||pod.rescue||i!==pod.victim),{stalker:true});
 // Shows every stalker in the wave and whether an escort meets it.
 function drawCover(){
   const cover=stalkerCover(run,b,turning());
-  if(!cover.length||suspended)return;
+  if(!cover.length||suspended&&!drill)return;
   const met=s=>s==='covered'||s==='stopped';
+  const loss=stalkerLoss(b||battle(run));
   box(16,362,232,92,cover.every(met)?p.mint:p.danger);
   box(20,366,224,84,p.shade);
   text(cover.length===1?'STALKER':'STALKERS',132,391,21,p.paper);
@@ -432,7 +435,7 @@ function drawCover(){
     if(state==='stopped'||state==='hit')c.globalAlpha=.45;
     c.drawImage(sprite,-Math.round(w/2),-Math.round(h/2),w,h);
     c.restore();
-    if(met(state))glyph('check',x+35,422,p.mint);else text('−3',x+35,431,26,p.danger);
+    if(met(state))glyph('check',x+35,422,p.mint);else text('−'+loss,x+35,431,26,p.danger);
   });
 }
 // One curved shield. Each segment is a plate that absorbs one hit.
@@ -549,7 +552,7 @@ function forecastNotes(view){
   const count=stalkers(run);
   if(count){
     const sent=stalkerCover(run,null,turning()).filter(s=>s==='covered').length;
-    notes.push({safe:sent>=count,title:(count===1?'STALKER':count+' STALKERS')+(sent>=count?' · COVERED':count===1?' · −3 HULL':' · −3 EACH'),
+    notes.push({safe:sent>=count,title:(count===1?'STALKER':count+' STALKERS')+(sent>=count?' · COVERED':' · −'+stalkerLoss(view)+(count===1?' HULL':' EACH')),
       hint:sent>=count?'Escort will meet '+(count===1?'it':'them'):sent?'1 escort sent · 1 gets through':'Guns miss · turn a ship back'});
   }
   if(pod){

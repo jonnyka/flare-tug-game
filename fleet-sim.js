@@ -1,4 +1,4 @@
-const {captains,start,spinCost,nextWave,recruit,options,prize,battle,tick,absorb,buy,swapShips,stalkers,routeChoices,pickRoute}=require('./fleet');
+const {captains,equipment,paths,start,spinCost,nextWave,recruit,options,prize,battle,tick,absorb,buy,swapShips,stalkers,routeChoices,pickRoute}=require('./fleet');
 // Ground a blackout with an engineer, screen boarding pods with a frigate and lead with armor.
 function arrange(run){
   const active=()=>run.fleet.slice(0,6);
@@ -32,7 +32,7 @@ function resolveWave(run,strategy,plan={}){
     }
   }
   if(strategy!=='idle')arrange(run);
-  for(const s of run.fleet.slice(0,6))if(s.rank>1)run.branches[s.type]=s.type===plan.focus?plan.path:run.seed%2;
+  for(const s of run.fleet.slice(0,6))if(s.rank>1)run.branches[s.type]=plan.branches?.[s.type]??(s.type===plan.focus?plan.path:undefined)??run.seed%2;
   const b=battle(run);
   while(!b.done&&b.tick<1100)tick(run,b);
   if(!b.done)throw Error('stalled');
@@ -40,6 +40,7 @@ function resolveWave(run,strategy,plan={}){
 }
 // plan.routes lists route ids in the order the bot prefers them. plan.escort turns a ship back when stalkers come.
 // plan.focus is a ship type that wins ties on the reels and gets all spare XP. plan.path is its promotion.
+// plan.branches fixes promotions by ship type. plan.gift is an equipment id owned from wave 4 on.
 function simulate(seed,strategy='manage',observe,plan={}){
   const wanted=plan.routes||[seed%3,(seed+1+(seed>>2)%2)%3];
   const run=start(seed,plan.captain,plan.danger);
@@ -68,6 +69,7 @@ function simulate(seed,strategy='manage',observe,plan={}){
     if(run.wave%2===0&&options(run).length)run.perks.push(options(run)[0]);
     if(routeChoices(run).length)pickRoute(run,wanted.find(i=>!run.routes.includes(i)));
     nextWave(run);
+    if(run.wave===4&&plan.gift!==undefined&&!run.perks.includes(plan.gift))run.perks.push(plan.gift);
   }
   return {run,ticks};
 }
@@ -100,6 +102,21 @@ if(require.main===module){
       .map((name,type)=>type===4&&id?'':name+' '+commit(id,1,type).toFixed(0)+'%').join('  '));
     if(!only||only==='danger'||only==='danger'+id)console.log((captain.name+', danger 1-5').padEnd(26),
       [1,2,3,4,5].map(level=>commit(id,level,captain.star).toFixed(0)+'%').join('  '));
+    // Both promotions of each ship type, in a mixed fleet and in a fleet built around that type
+    if(!only||only==='promotions'||only==='promotions'+id)names.forEach((name,type)=>{
+      if(type===4&&id)return;
+      const pair=plan=>[0,1].map(path=>rate({captain:id,danger:3,...plan,branches:{[type]:path}}).toFixed(0)+'%').join(' / ');
+      console.log((captain.name+', '+name).padEnd(26),paths[type].map(p=>p[0]).join(' / ').padEnd(24),'mixed',pair({}),'  built around it',pair({focus:type}));
+    });
+    // Win rate gained by owning one more piece from wave 4 on, in a mixed fleet and around the captain's ship
+    if(!only||only==='equipment'||only==='equipment'+id){
+      const plans=[{},{focus:captain.star}].map(plan=>({captain:id,danger:3,...plan}));
+      const base=plans.map(rate);
+      equipment.forEach(([name],gift)=>{
+        if(gift!==1||captain.star===4)console.log((captain.name+', '+name).padEnd(34),'mixed / built',
+          plans.map((plan,i)=>(rate({...plan,gift})-base[i]).toFixed(0).replace(/^(?=\d)/,'+')).join(' / '));
+      });
+    }
   });
 }
 module.exports=simulate;

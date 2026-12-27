@@ -1,3 +1,4 @@
+// The film run needs the rules at tag film-final. Later balance changes replay it differently.
 // Replays the film's run through the game rules and returns the state before every roll and launch.
 // decisions.json holds only choices. Any rule change that breaks the story fails here.
 const assert=require('node:assert/strict');

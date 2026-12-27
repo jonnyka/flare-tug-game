@@ -46,9 +46,9 @@ Pick a captain before the first spin of a run. Winning a run opens the next capt
 | Captain | Starting fleet | Rule |
 | --- | --- | --- |
 | Tug captain | 2 fighters, 1 frigate | Jackpots add a carrier |
-| Squadron leader | 2 fighters, 1 engineer | Fighters replace carriers. Fighter damage −10% |
-| Bombardier | 2 bombers, 1 frigate | Bombers replace carriers. Bomber damage 2.5× |
-| Commodore | 2 frigates, 1 bomber | Frigates replace carriers. Frigate damage +10% |
+| Squadron leader | 2 fighters, 1 engineer | Fighters replace carriers |
+| Bombardier | 2 bombers, 1 frigate | Bombers replace carriers. Bomber damage 2× |
+| Commodore | 2 frigates, 1 bomber | Frigates replace carriers |
 
 A ship that replaces carriers takes their place on the reels, in the shop, in salvage and as the jackpot bonus.
 
@@ -62,7 +62,7 @@ Each danger level keeps the rules of the levels below it.
 | 4 | Enemy speed +10% |
 | 5 | Start hull 8 |
 
-Run `node fleet-sim.js captains` to compare fleets built around one ship type under each captain, and `node fleet-sim.js danger` for each danger level.
+Run `node fleet-sim.js captains` to compare fleets built around one ship type under each captain, and `node fleet-sim.js danger` for each danger level. `node fleet-sim.js promotions` compares both promotions of every ship, and `node fleet-sim.js equipment` shows what each piece of equipment adds.
 
 ## Saving a run
 

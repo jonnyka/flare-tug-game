@@ -30,7 +30,8 @@ test('the escort drill replays a real roll and both outcomes',()=>{
     const b=battle(run);
     while(!b.done&&b.tick<1000)tick(run,b);
     assert.ok(b.done);
-    assert.equal(b.prevented,turn?4:0);
+    assert.equal(b.prevented,turn?3:0);
+    assert.equal(b.breaches.Stalker,turn?0:3);
     assert.equal(run.hull,turn?2:0);
   }
 });

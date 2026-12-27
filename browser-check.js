@@ -142,10 +142,26 @@ async function campaign(browser,input){
  console.log('PASS',input,'nine waves, victory and retry');
 
 }
+// Headless Firefox and WebKit play through the speakers, so every page gets a silent audio output.
+function silence(browser){
+ const open=browser.newContext.bind(browser);
+ browser.newContext=async options=>{
+   const context=await open(options);
+   await context.addInitScript(()=>{
+     const real=Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'destination').get,outputs=new WeakMap();
+     Object.defineProperty(AudioContext.prototype,'destination',{get(){
+       if(!outputs.has(this)){const mute=this.createGain();mute.gain.value=0;mute.connect(real.call(this));outputs.set(this,mute)}
+       return outputs.get(this);
+     }});
+   });
+   return context;
+ };
+}
 (async()=>{
  const engines=['chromium','firefox','webkit'];
  for(const engine of engines.filter(name=>!process.argv[2]||name===process.argv[2])){
    const browser=await pw[engine].launch({executablePath:process.env[engine.toUpperCase()+'_BIN']});
+   silence(browser);
    try{
      await check(browser);
      console.log('PASS',engine,'offline save, demo isolation, keyboard and dialogs');
