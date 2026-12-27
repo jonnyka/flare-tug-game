@@ -12,7 +12,7 @@ Open the game in a desktop browser. Start with the short tutorial, or skip it an
 
 To play the opening of the video, open [seed 540](https://jonnyka.github.io/flare-tug-game/?seed=540), spin, hold reels 2 and 3 and respin.
 
-To try every captain, danger level and challenge without winning first, open [the unlock link](https://jonnyka.github.io/flare-tug-game/?unlock=all). It does not change saved progress.
+To try every captain, danger level and challenge without winning first, open [the unlock link](https://jonnyka.github.io/flare-tug-game/?unlock=all), skip the tutorial and press C. The link does not change saved progress.
 
 ## Play locally
 
