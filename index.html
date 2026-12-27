@@ -45,6 +45,19 @@ dialog header h2{margin:0}
 dialog header small{flex:1;text-align:center}
 #roster footer small{flex:1}
 #feed{background:#20354b}
+#captains .option{margin:.55cqw 0;padding:.75cqw 1cqw;gap:1cqw}
+#captains .option i{display:flex;flex:none;width:12cqw;gap:.4cqw}
+#captains .option img{width:3.6cqw;height:3.3cqw;object-fit:contain;image-rendering:pixelated}
+#captains .option b{flex:none;min-width:15.5cqw;white-space:nowrap}
+#captains .option small{flex:1;font-size:1.36cqw;line-height:1.35}
+#captains .option:disabled{opacity:.7}
+#captains .option:disabled img{filter:grayscale(1) brightness(.75)}
+#captains [aria-pressed=true]{color:#18113a}
+#captains [aria-pressed=true] small{color:#18113a}
+#captains .line button{text-align:center}
+#captains p{margin:.6cqw 0 0;line-height:1.35}
+#captains footer{margin-top:.6cqw}
+#captains footer button{background:#a92122}
 #more{display:block;color:#fff0cd;margin-top:.25cqw;width:100%;text-align:center}
 dialog .slots img{object-fit:contain;width:4cqw;height:3.3cqw;image-rendering:pixelated}
 button.target{outline:.32cqw solid #ff99dc;outline-offset:-.3cqw;border-radius:.9cqw;box-shadow:0 0 0 .22cqw #351534;animation:signal 1s ease-in-out infinite alternate}
@@ -55,7 +68,7 @@ button.target{outline:.32cqw solid #ff99dc;outline-offset:-.3cqw;border-radius:.
 #mixer input{width:100%;accent-color:#62ffad;cursor:pointer}
 #mixer button{padding:.8cqw 1.6cqw}
 #pause{width:63%;line-height:1.55}
-#pause #summary{color:#ffbf45}
+#pause #summary{color:#ffbf45;white-space:pre-line}
 #pause footer button:first-child{background:#204444;border-color:#62ffad}
 .pad :is(button,input):focus,dialog :is(button,input):focus-visible{outline:3px solid #fff9a6;outline-offset:-3px;box-shadow:inset 0 0 0 5px #10192a}
 main>button:focus-visible{outline-color:#fff9a6;box-shadow:inset 0 0 0 6px #10192a}
@@ -66,6 +79,7 @@ main>button:focus-visible{outline-color:#fff9a6;box-shadow:inset 0 0 0 6px #1019
   dialog h2{font-size:max(17px,2.4cqw)}
   dialog button{min-height:32px}
   #mixer label{grid-template-columns:6em 1fr}
+  dialog #captains :is(.option,footer) small{font-size:max(14px,1.5cqw)}
 }
 @media(max-width:950px),(max-height:520px){
   dialog:has(#roster){max-height:96dvh;padding:1.2cqw 1.8cqw}
@@ -76,7 +90,7 @@ main>button:focus-visible{outline-color:#fff9a6;box-shadow:inset 0 0 0 6px #1019
   #roster .slots b{font-size:1.45cqw}
 }
 </style>
-<main><canvas width="1672" height="941" aria-label="Flare Tug. Left and right select a group. P pauses the game. V mutes audio. T starts or skips training. E opens the escort drill on wave 1. G turns a matching ship back. M manages the fleet. Space spins and recruits. L launches and S opens the shop. Hold with 1 to 4, respin with R, toggle speed with F."></canvas>
+<main><canvas width="1672" height="941" aria-label="Flare Tug. Left and right select a group. P pauses the game. V mutes audio. T starts or skips training. E opens the escort drill and C picks a captain on wave 1. G turns a matching ship back. M manages the fleet. Space spins and recruits. L launches and S opens the shop. Hold with 1 to 4, respin with R, toggle speed with F."></canvas>
 <output aria-live="polite"></output><dialog aria-label="Fleet upgrades"></dialog>
 <dialog id="mixer" aria-labelledby="audioTitle">
 <header><h2 id="audioTitle">AUDIO</h2><button id="mute">Mute [V]</button></header>
@@ -89,7 +103,7 @@ main>button:focus-visible{outline-color:#fff9a6;box-shadow:inset 0 0 0 6px #1019
 <h2 id="pauseTitle">PAUSED</h2>
 <p id="summary"></p>
 <p><small id="saveStatus"></small></p>
-<p>Space spin/take · ← → select · 1–4 hold · R respin · G turn back</p>
+<p>Space&nbsp;spin/take · ←&nbsp;→&nbsp;select · 1–4&nbsp;hold · R&nbsp;respin · G&nbsp;turn&nbsp;back</p>
 <p><small>D-pad move · A select · B back · X launch/respin · Y turn back</small></p>
 <p>Fleet [M] &nbsp; Shop [S] &nbsp; Launch [L] &nbsp; Speed [F] &nbsp; Mute [V]</p>
 <footer><button id="resume">Resume run</button><button id="restart">New run</button></footer>
@@ -281,6 +295,21 @@ const routes=[
   ['Glass Shoals','Glass plates absorb the first hits on every enemy','A salvaged ship joins each wave'],
   ['Silent Reach','A stalker every wave. Only an escort stops it','+2 CR per wave']
 ];
+// A captain's own ship takes the place of every carrier: on the reels, in the shop and as the jackpot bonus.
+const captains=[
+  {name:'Tug captain',fleet:[0,0,2],star:4,power:1,rule:'Jackpots add a carrier'},
+  {name:'Squadron leader',fleet:[0,0,3],star:0,power:.9,rule:'Fighters replace carriers · Fighter damage −10%'},
+  {name:'Bombardier',fleet:[1,1,2],star:1,power:2.5,rule:'Bombers replace carriers · Bomber damage 2.5×'},
+  {name:'Commodore',fleet:[2,2,1],star:2,power:1.1,rule:'Frigates replace carriers · Frigate damage +10%'}
+];
+// Each danger level keeps the rules of the levels below it.
+const dangers=['Standard rules','Enemy hull +10%','Shop prices +1 CR','Enemy speed +10%','Start hull 8'];
+const starOf=run=>captains[run.captain].star;
+const enlist=(run,type)=>type===4?starOf(run):type;
+function gear(run,id){
+  const [name,effect]=equipment[id];
+  return [name,effect.replace('carrier',types[starOf(run)].toLowerCase())];
+}
 function routeOf(run){return run.wave>3?run.routes[Math.floor((run.wave-4)/3)]:null}
 function routeChoices(run){
   const open=(run.wave===3||run.wave===6)&&run.routes[run.wave/3-1]===null;
@@ -291,16 +320,17 @@ function pickRoute(run,id){
   run.routes[run.wave/3-1]=id;
   return true;
 }
-function salvaged(run){return Math.floor(random(run.seed*31+run.wave*977)()*5)}
+function salvaged(run){return enlist(run,Math.floor(random(run.seed*31+run.wave*977)()*5))}
 function options(run){
-  const pool=equipment.map((_,i)=>i).filter(i=>!run.perks.includes(i));
+  // Salvage coil only helps carriers
+  const pool=equipment.map((_,i)=>i).filter(i=>!run.perks.includes(i)&&(i!==1||starOf(run)===4));
   const rand=random((run.seed+17)*503+run.wave*293);
   const picks=[];
   while(pool.length&&picks.length<3)picks.push(pool.splice(Math.floor(rand()*pool.length),1)[0]);
   return picks;
 }
-function start(seed){
-  return {seed,escort:null,escortCarrier:false,rescue:false,credits:5,spins:2,draws:0,rerolls:0,stock:[],bias:null,wave:1,hull:12,kills:0,jackpots:0,perks:[],branches:{},routes:[null,null],fleet:[0,0,2].map(type=>({type,rank:1}))};
+function start(seed,captain=0,danger=1){
+  return {seed,captain,danger,escort:null,escortCarrier:false,rescue:false,credits:5,spins:2,draws:0,rerolls:0,stock:[],bias:null,wave:1,hull:danger>4?8:12,kills:0,jackpots:0,perks:[],branches:{},routes:[null,null],fleet:captains[captain].fleet.map(type=>({type,rank:1}))};
 }
 // Fixed mid-run position. Both choices use ordinary recruitment and combat.
 function escortPractice(){
@@ -312,8 +342,8 @@ function escortPractice(){
 }
 function drawReels(run,old=[],held=[],attempt=1){
   const rand=random((run.seed*7919+run.wave*1013+Math.max(0,run.draws-1)*8191+old.length*3433*attempt)>>>0);
-  const bag=[0,0,0,1,1,2,2,3,3,4];
-  if(run.perks.includes(5))bag.push(4,4);
+  const star=starOf(run),bag=[0,0,0,1,1,2,2,3,3,star];
+  if(run.perks.includes(5))bag.push(star,star);
   if(run.bias!==null)bag.push(run.bias,run.bias,run.bias,run.bias);
   const row=Array.from({length:4},(_,i)=>held[i]?old[i]:bag[Math.floor(rand()*bag.length)]);
   if(!old.length&&run.draws<=1&&run.perks.includes(2))row[3]=5;
@@ -334,17 +364,22 @@ function nextWave(run){
   run.escort=null;run.escortCarrier=false;run.wave++;run.spins=Math.min(4,run.spins+2)+relay;
   run.draws=run.rerolls=0;run.stock=[];
 }
+function hireType(run){return enlist(run,(run.seed+run.wave)%5)}
 function offers(run){
-  const id=options(run)[0],type=(run.seed+run.wave)%5;
+  const id=options(run)[0],type=hireType(run);
   const list=[
     ['Hire '+types[type],4,jobs[type]],
     ['Tune reels',5,'More '+types[type]+' symbols this run. Replaces previous tuning.'],
     ['Repair',3,'+3 hull.'],
     ['Buy spin',4,'+1 spin.']
   ];
-  if(id!==undefined)list.push([equipment[id][0],7,equipment[id][1]]);
-  return list.map(([name,cost,desc],i)=>({name,cost,desc,available:
-    run.credits>=cost&&!run.stock.includes(i)&&!(i===2&&run.hull===12)&&!(i===1&&run.bias===type)}));
+  if(id!==undefined){
+    const [name,effect]=gear(run,id);
+    list.push([name,7,effect]);
+  }
+  const extra=Number(run.danger>2);
+  return list.map(([name,cost,desc],i)=>({name,cost:cost+extra,desc,available:
+    run.credits>=cost+extra&&!run.stock.includes(i)&&!(i===2&&run.hull===12)&&!(i===1&&run.bias===type)}));
 }
 function earnings(run){
   const bank=Math.min(2,run.spins);
@@ -359,7 +394,7 @@ function dockPreview(run){
 function buy(run,i){
   const item=offers(run)[i];
   if(!item?.available)return false;
-  const type=(run.seed+run.wave)%5;
+  const type=hireType(run);
   run.credits-=item.cost;run.stock.push(i);
   if(i===0)recruit(run,[type],0);
   if(i===1)run.bias=type;
@@ -406,11 +441,11 @@ function recruit(run,row,index,turn=false){
   const {type,count,bonus}=prize(row,index,divert);
   if(divert){
     run.escort=type;
-    // A broken triple sends its bonus carrier to defend the convoy too.
+    // A broken triple sends its bonus ship to defend the convoy too.
     run.escortCarrier=count===2;
   }
   const arrivals=Array(count).fill(type);
-  if(bonus){arrivals.push(4);run.jackpots++}
+  if(bonus){arrivals.push(starOf(run));run.jackpots++}
   const upgrades=[];
   for(const id of arrivals){
     let rank=1,xp=0,slot=run.fleet.length;
@@ -451,10 +486,10 @@ function encounter(run,kind=pattern(run.wave)){
     // From wave 4, light scouts run ahead of slow heavy ships, so breaches come one at a time.
     const pace=wave>3&&!boss?(i*7%10)/9-.5:0;
     const ramp=wave>3?1+.2*(wave-3):1;
-    const hp=Math.round((15+wave*wave*16)*ramp*(boss?(wave===waveCount?10:4):1)*(swarm ? .55 : armored ? .85 : 1)*(1-.8*pace));
+    const hp=Math.round((15+wave*wave*16)*(run.danger>1?1.1:1)*ramp*(boss?(wave===waveCount?10:4):1)*(swarm ? .55 : armored ? .85 : 1)*(1-.8*pace));
     const x=1190+Math.floor(i/5)*178+rand()*36;
     const skiff=route===0?i===Number(bossWave):i===0&&kind==='boarding';
-    return {armored,swarm,skiff,plates:route===1?(wave>6?5:3):0,x,y:123+i%5*77+rand()*8,speed:boss?2.45:(1.55+rand()*.65+wave*.32)*(swarm?1.25:1)*(1+.9*pace),hp,max:hp,boss,flash:0};
+    return {armored,swarm,skiff,plates:route===1?(wave>6?5:3):0,x,y:123+i%5*77+rand()*8,speed:(run.danger>3?1.1:1)*(boss?2.45:(1.55+rand()*.65+wave*.32)*(swarm?1.25:1)*(1+.9*pace)),hp,max:hp,boss,flash:0};
   });
   for(let i=0;i<stalkers(run);i++){
     // Take the next free place in the formation. A full formation leaves the gaps between columns.
@@ -551,7 +586,7 @@ function battle(run,kind=pattern(run.wave)){
 function tick(run,b){
   if(b.done)return;
   b.tick++;
-  const {units,enemies,shots,fx}=b;
+  const {units,enemies,shots,fx}=b,{star,power}=captains[run.captain];
   function explode(e,color){fx.push({x:e.x,y:e.y,color,age:0})}
   function hit(e,damage){
     if(e.hp<=0||e.stalker)return;
@@ -606,7 +641,7 @@ function tick(run,b){
     if(--s.cool>0)continue;
     const target=closest();
     if(!target)break;
-    let strength=4**(s.rank-1)+.55*(s.xp||0);
+    let strength=(4**(s.rank-1)+.55*(s.xp||0))*(s.type===star?power:1);
     if(b.points[1]>=3&&allegiance[s.type]===1){strength*=1.4;b.triggers[1]++}
     if(s.type===0&&units.some(u=>u.armor&&u.type===3&&u.path===1))strength*=2;
     if(s.type===1&&s.path===1)strength*=2;
@@ -670,7 +705,7 @@ function tick(run,b){
       if(b.escort!=null){
         b.prevented+=loss;
         b.tracers.push({from:{x:142,y:147},to:e,life:10,repair:true});
-        b.escort=b.escortCarrier?4:null;
+        b.escort=b.escortCarrier?star:null;
         b.escortCarrier=false;
         explode(e,'#65ffbb');e.hp=0;
         continue;
@@ -700,7 +735,7 @@ function tick(run,b){
     }
   }
 }
-if(typeof module!=='undefined')module.exports={routes,routeOf,routeChoices,pickRoute,stalkers,stalkerCover,bossOrder,escortPractice,pattern,earnings,dockPreview,encounter,volley,lessonSeed,berths,swapShips,absorb,cohesion,armor,spinCost,nextWave,offers,buy,equipment,paths,options,start,drawReels,recruit,prize,battle,tick};
+if(typeof module!=='undefined')module.exports={captains,dangers,starOf,gear,routes,routeOf,routeChoices,pickRoute,stalkers,stalkerCover,bossOrder,escortPractice,pattern,earnings,dockPreview,encounter,volley,lessonSeed,berths,swapShips,absorb,cohesion,armor,spinCost,nextWave,offers,buy,equipment,paths,options,start,drawReels,recruit,prize,battle,tick};
 
 // Hand-drawn pixel hulls. Each character is one source pixel.
 // W / H / S = ceramic, A / B / D = faction paint, C / G = glass.
@@ -906,6 +941,9 @@ function runStore(storage){
       // Saves from before routes have no route list.
       r.routes??=[null,null];
       if(!Array.isArray(r.routes)||r.routes.length!==2||!r.routes.every(v=>v===null||int(v,2)))return;
+      // Saves from before captains belong to the first one.
+      r.captain??=0;r.danger??=1;
+      if(!int(r.captain,3)||!int(r.danger,5)||!r.danger)return;
       if(!list(data.row,5)||data.row.length!==4||!data.row.some(v=>v!==5))return;
       if(!Array.isArray(data.held)||data.held.length!==4||!data.held.every(v=>typeof v==='boolean'))return;
       if(data.preferred!==null&&!int(data.preferred,3))return;
@@ -942,6 +980,49 @@ function runStore(storage){
   return {load,write,get status(){return status}};
 }
 if(typeof module!=='undefined')module.exports=runStore;
+
+// Remembers the highest danger open to each captain. 0 means locked.
+function careerStore(storage,everything=false){
+  const key='flare-tug.captains',top=5;
+  let open=everything?[top,top,top,top]:[1,0,0,0],last=[0,1],blocked=everything;
+  const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
+  const allowed=(captain,danger)=>int(captain,0,3)&&int(danger,1,open[captain]);
+  function read(){
+    if(blocked)return;
+    try{
+      const data=JSON.parse(storage.getItem(key));
+      if(data?.version>1){blocked=true;return}
+      if(data?.version!==1||!Array.isArray(data.open)||data.open.length!==4||!data.open.every(v=>int(v,0,top)))return;
+      // Another tab may have won a run since the last read.
+      open=open.map((v,i)=>Math.max(v,data.open[i]));
+      if(Array.isArray(data.last)&&allowed(...data.last))last=data.last;
+    }catch{}
+  }
+  function write(){
+    if(blocked)return;
+    try{storage.setItem(key,JSON.stringify({version:1,open,last}))}catch{}
+  }
+  function choose(captain,danger){
+    read();
+    if(!allowed(captain,danger))return false;
+    last=[captain,danger];write();
+    return true;
+  }
+  // Returns what this win unlocked.
+  function win({captain,danger}){
+    read();
+    const news={captain:null,danger:null};
+    if(danger>=open[captain]&&open[captain]<top)news.danger=open[captain]=Math.min(top,danger+1);
+    const next=open.indexOf(0);
+    if(next>=0){open[next]=1;news.captain=next}
+    write();
+    return news;
+  }
+  read();
+  return {choose,win,allowed,get open(){return [...open]},get last(){return [...last]},
+    get options(){return open.reduce((a,b)=>a+b)}};
+}
+if(typeof module!=='undefined')module.exports=careerStore;
 
 const art=new Image(), canvas=document.querySelector('canvas'), c=canvas.getContext('2d');
 const main=document.querySelector('main'), output=document.querySelector('output');
@@ -989,7 +1070,7 @@ function deploy(){
 }
 function between(){
   if(run.wave%2===0&&options(run).length){
-    return choose('WAVE '+run.wave+' CLEAR   /   PICK EQUIPMENT',options(run).map(id=>[...equipment[id],id]),id=>{
+    return choose('WAVE '+run.wave+' CLEAR   /   PICK EQUIPMENT',options(run).map(id=>[...gear(run,id),id]),id=>{
       run.perks.push(id);chart();
     });
   }
@@ -1006,7 +1087,7 @@ function chart(){
 }
 function ready(){
   sound.reset();sound.forecast(run);
-  phase='ready';b=null;struck=blocked=null;held=[];news='';update();
+  phase='ready';b=null;struck=blocked=null;held=[];news=unlocked='';update();
 }
 const shop=button('Shop',740,0,265,60,openShop);
 function openShop(){
@@ -1072,7 +1153,7 @@ function manage(){
       '<section id="bonuses" hidden><p>Front takes fire first. Ships return next wave.</p>'+
       (order?'<p>'+orderLabel(order)+' · '+orderInfo(order,ships)[1]+'</p>':'')+
       factions.map(([name,classes,effect],i)=>'<small class="'+(points[i]>=3?'active':'')+'">'+name+' '+points[i]+'/3 · '+classes+' · '+effect+'</small>').join('')+
-      '<br>'+run.perks.map(i=>'<small>'+equipment[i].join(' · ')+'</small>').join('')+'</section>';
+      '<br>'+run.perks.map(i=>'<small>'+gear(run,i).join(' · ')+'</small>').join('')+'</section>';
     const info=panel.querySelector('#info'),roster=panel.querySelector('#roster');
     info.onclick=()=>{
       roster.hidden=!roster.hidden;
@@ -1161,11 +1242,12 @@ function canTurn(){
 function groupName(pick){
   return pick.count+' '+types[pick.type]+(pick.count===1?'':'s');
 }
+const starName=()=>types[starOf(run)];
 function guardText(){
   const pick=selection();
   const after=prize(row,row.indexOf(pick.type),true);
-  if(pick.count===3)return groupName(after)+' · carrier joins escort · block 2 breaches';
-  return groupName(after)+(after.bonus?' + carrier':'')+' · block 1 breach';
+  if(pick.count===3)return groupName(after)+' · '+types[pick.type]+' + '+starName()+' escort · block 2 breaches';
+  return groupName(after)+(after.bonus?' + '+starName():'')+' · block 1 breach';
 }
 const mixer=document.getElementById('mixer');
 const speakerButton=button('Audio settings',1006,0,62,60,()=>{
@@ -1235,6 +1317,8 @@ function update(){
   const order=bossOrder(run);
   if(order&&['ready','pick'].includes(phase))output.textContent+=' '+orderLabel(order)+' '+orderInfo(order,run.fleet).slice(1).join('. ');
   if(['ready','pick'].includes(phase)&&stalkers(run))output.textContent+=' Stalkers: '+stalkers(run)+'. Only escorts stop them.';
+  captainButton.disabled=captainButton.hidden=!fresh();
+  if(unlocked)output.textContent+=' Unlocked: '+unlocked+'.';
   guideControls();checkpoint();
 }
 function spin(again=false){
@@ -1247,12 +1331,12 @@ function spin(again=false){
 }
 function aux(){
   if(phase==='ready'){news='Defend the convoy';deploy()}
-  else if(phase==='end'){run=start(run.seed);ready()}
+  else if(phase==='end'){run=start(run.seed,run.captain,run.danger);ready()}
   else if(!radar.disabled)spin(true);
 }
 function advance(){
   if(suspended&&phase==='report')return lessonSummary();
-  if(phase==='end'){run=start(seedOf());ready()}
+  if(phase==='end')newRun();
   else if(phase==='ready')run.spins?spin():aux();
   else if(phase==='report')between();
   else if(phase==='pick'){
@@ -1261,7 +1345,7 @@ function advance(){
     turn=false;
     if(sent)sound.speak('escort');
     else sound.notes(reward.bonus?[294,370,440,587,880,1175]:[370,494]);
-    news=(reward.bonus?'JACKPOT + CARRIER   /   ':'')+'+'+groupName(reward)+
+    news=(reward.bonus?'JACKPOT + '+starName().toUpperCase()+'   /   ':'')+'+'+groupName(reward)+
       (reward.upgrades.length?'   /   → '+reward.upgrades.join(', '):'');
     phase='ready';held=[];
     if(drill)return deploy();
@@ -1292,6 +1376,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.code==='KeyT')tutor.click();
   if(e.code==='KeyE')practice.click();
+  if(e.code==='KeyC'){e.preventDefault();captainButton.click()}
   if(e.code==='Space'){e.preventDefault();action.click()}
   if(e.code==='KeyR'&&phase!=='ready')radar.click();
   if(e.code==='KeyL'&&phase==='ready')radar.click();
@@ -1517,7 +1602,7 @@ function recap(){
   if(b.salvage!==undefined)details.push('Salvaged '+types[b.salvage].toLowerCase());
   if(run.hull&&routeOf(run)===0)details.push('Relay +1 spin');
   if(run.hull&&b.banked&&run.wave<waveCount)details.push(b.banked+' spin'+(b.banked===1?'':'s')+(b.damage?' lost':' kept'));
-  box(710,160,905,204,'#090d24f5');
+  box(710,160,905,unlocked?254:204,'#090d24f5');
   box(710,160,905,4,p.ice);
   text('WAVE '+run.wave+' · '+(run.hull?'CLEAR':'LOST'),1162,211,26,p.ice);
   stats.forEach(([icon,label,color],i)=>{
@@ -1526,6 +1611,7 @@ function recap(){
     text(label,x+132,details.length?270:289,24,color);
   });
   if(details.length)text(details.join(' · '),1162,329,21);
+  if(unlocked)text('Unlocked '+unlocked,1162,382,22,p.amber);
 }
 function field(now){
   c.drawImage(sky,0,60,1672,480);
@@ -1547,7 +1633,7 @@ function field(now){
     c.save();c.translate(142,147);c.scale(-1,1);ship(escort,0,0,6);c.restore();
     const backup=b?b.escortCarrier:run.escortCarrier;
     if(backup){
-      c.save();c.translate(142,91);c.scale(-1,1);ship(4,0,0,5);c.restore();
+      c.save();c.translate(142,91);c.scale(-1,1);ship(starOf(run),0,0,5);c.restore();
     }
     text(backup?'2 ESCORTS':'1 ESCORT',142,203,21,p.mint);
   }
@@ -1558,9 +1644,9 @@ function field(now){
     box(20,132,224,84,p.shade);
     text(turn?'UNDO [G]':'TURN BACK [G]',132,165,24,turn?p.mint:p.amber);
     const triple=selection().count===3;
-    text(turn?(triple?'Keep carrier':'+1 recruit'):(triple?'Send carrier':'−1 recruit'),132,198,21,p.paper);
+    text(turn?(triple?'Keep '+starName().toLowerCase():'+1 recruit'):(triple?'Send '+starName().toLowerCase():'−1 recruit'),132,198,21,p.paper);
   }
-  drawCover();
+  paintCaptain();drawCover();
   const ships=b?b.units:run.fleet.slice(0,berths);
   ships.forEach((s,i)=>{
     if(b&&!s.armor)return;
@@ -1630,7 +1716,7 @@ function reels(now){
     const shift=moving&&!reduced?Math.max(0,1-(now-spun)/(440+i*155))**2*9:0;
     c.save();c.beginPath();c.roundRect(x-96,596,192,226,20);c.clip();
     for(let j=Math.floor(shift)-1;j<=Math.floor(shift)+2;j++){
-      const id=j===0?row[i]:(row[i]+j+15)%5,y=708+Math.round((j-shift)*126);
+      const id=j===0?row[i]:enlist(run,(row[i]+j+15)%5),y=708+Math.round((j-shift)*126);
       box(x-97,y-63,194,126,'#ffe5bc');box(x-97,y+59,194,4,'#ad845c');
       if(j===0&&i===diverted){
         box(x-97,y-63,194,122,p.mint);
@@ -1664,9 +1750,9 @@ function reels(now){
   if(phase==='battle')line=run.fleet.slice(0,6).filter((s,i)=>b.units[i].armor).length+' active   /   '+foes+(foes===1?' hostile':' hostiles')+factions.filter((_,i)=>b.points[i]>=3).map(f=>'   /   '+f[0]).join('');
   if(phase==='battle'&&b.events.length&&b.tick<160)line=b.events.at(-1);
   if(phase==='spin')line='';
-  if(picking)line='+'+groupName(reward)+(reward.bonus?'  +  CARRIER':'')+
+  if(picking)line='+'+groupName(reward)+(reward.bonus?'  +  '+starName().toUpperCase():'')+
     '   /   '+jobs[reward.type]+'   /   '+(used?'TAKE':'Hold + respin [R]');
-  if(canTurn())line=turn?'TAKE   /   '+guardText():groupName(reward)+(reward.bonus?' + carrier':'')+'   /   [G] Block '+(reward.count===3?'2 breaches':'1 breach');
+  if(canTurn())line=turn?'TAKE   /   '+guardText():groupName(reward)+(reward.bonus?' + '+starName():'')+'   /   [G] Block '+(reward.count===3?'2 breaches':'1 breach');
   if(phase==='battle'&&b.prevented)line='Escort intercepted   /   '+b.prevented+' hull saved';
   if(phase==='battle'&&b.order&&b.tick<b.order.tick+65){
     line=b.order.result||b.order.name+' in '+((b.order.tick-b.tick)/30).toFixed(1)+'s   /   '+orderInfo(b.order,b.units)[1];
@@ -1689,6 +1775,7 @@ function draw(now){
       phase=run.hull&&run.wave<waveCount?'report':'end';
       news=phase==='report'?'Next · Wave '+(run.wave+1):
         (run.hull?'Convoy escaped':'Convoy lost')+'   /   '+run.kills+' kills   /   '+run.jackpots+' jackpots';
+      if(phase==='end')recordWin();
       if(drill)finishPractice();
       else update();
     }
@@ -1714,7 +1801,7 @@ function draw(now){
 }
 main.addEventListener('click',e=>{
   const el=e.target.closest('button');
-  if(el&&!suspended&&!menu.open&&!mixer.open&&![tutor,practice,menuButton,speakerButton].includes(el))started=true;
+  if(el&&!suspended&&!menu.open&&!mixer.open&&![tutor,practice,menuButton,speakerButton,captainButton].includes(el)&&!el.closest('#captains'))started=true;
   if(el&&!locks.includes(el)&&![guard,radar,action].includes(el))sound.notes([520],.03,.065);
 },true);
 art.onload=()=>{c.imageSmoothingEnabled=false;makeSky();resumeGame();requestAnimationFrame(draw)};
@@ -1741,8 +1828,8 @@ function checkpoint(){
 function resumeGame(){
   const data=saves?.load();
   if(!data){
-    if(saves&&firstVisit())beginLesson();else update();
-    return;
+    if(!saves)return update();
+    return firstVisit()?beginLesson():newRun();
   }
   started=true;
   ({run,row,held,preferred,turn,speed,news,phase}=data);
@@ -1764,7 +1851,8 @@ function resumeGame(){
 function pauseGame(heading='PAUSED'){
   if(menuButton.disabled||panel.open||mixer.open||menu.open)return;
   menu.querySelector('h2').textContent=heading;
-  menu.querySelector('#summary').textContent='Wave '+run.wave+' / '+waveCount+(routeOf(run)==null?'':'    ·    '+routes[routeOf(run)][0])+'    ·    Hull '+run.hull+'/12    ·    '+run.credits+' CR    ·    Seed '+run.seed;
+  menu.querySelector('#summary').textContent=captains[run.captain].name+' · Danger '+run.danger+' · Seed '+run.seed+
+    '\nWave '+run.wave+' / '+waveCount+(routeOf(run)==null?'':' · '+routes[routeOf(run)][0])+' · Hull '+run.hull+'/12 · '+run.credits+' CR';
   menu.querySelector('#saveStatus').textContent=saves?saves.status:'Seeded practice. Autosave off.';
   menu.querySelector('#restart').textContent='New run';
   menu.querySelector('#resume').textContent=heading==='BATTLE READY'?'Replay battle':'Resume run';
@@ -1779,8 +1867,77 @@ menu.querySelector('#restart').onclick=e=>{
     menu.querySelector('#resume').focus();return;
   }
   saves?.write(null);started=false;menu.close();
-  run=start(seedOf());row=[0,1,2,4];preferred=0;turn=false;used=false;ready();
+  newRun();
 };
+
+// The picker changes a run only before its first spin or purchase. Seeded links always use the first captain.
+const career=saves&&careerStore({
+  getItem:k=>localStorage.getItem(k),
+  setItem:(k,v)=>localStorage.setItem(k,v)
+},params.get('unlock')==='all');
+let unlocked='';
+const fresh=()=>!!career&&!suspended&&phase==='ready'&&run.wave===1&&!run.draws&&!run.stock.length;
+const captainButton=button('Captain',16,128,232,92,pickCaptain);
+function newRun(){
+  run=start(seedOf(),...(career?career.last:[]));
+  row=[0,1,2,starOf(run)];preferred=0;turn=false;used=false;
+  ready();
+  if(career?.options>1)pickCaptain();
+}
+function recordWin(){
+  if(!career||suspended||!run.hull)return;
+  const {captain,danger}=career.win(run);
+  unlocked=[
+    captain===null?'':captains[captain].name,
+    danger===null?'':'danger '+danger+' for '+captains[run.captain].name
+  ].filter(Boolean).join(', and ');
+}
+function pickCaptain(){
+  if(!fresh()||panel.open)return;
+  panel.ariaLabel='Captain';
+  function set(captain,danger,focus){
+    if(career.choose(captain,danger)&&(captain!==run.captain||danger!==run.danger)){
+      run=start(run.seed,captain,danger);
+      row=[0,1,2,starOf(run)];
+      update();
+    }
+    refresh();panel.querySelector(focus).focus();
+  }
+  function refresh(){
+    const {open}=career,top=open[run.captain];
+    panel.innerHTML='<div id="captains"><h2>CAPTAIN</h2>'+
+      captains.map(({name,rule},i)=>'<button class="option" data-captain="'+i+'" aria-pressed="'+(i===run.captain)+'"'+(open[i]?'':' disabled')+'>'+
+        '<i></i><b>'+name+'</b><small>'+(open[i]?rule:'Win a run to unlock')+'</small></button>').join('')+
+      '<div class="line"><span>DANGER</span>'+
+      dangers.map((_,i)=>'<button data-danger="'+(i+1)+'" aria-label="Danger '+(i+1)+'" aria-pressed="'+(i+1===run.danger)+'"'+(i<top?'':' disabled')+'>'+(i+1)+'</button>').join('')+'</div>'+
+      '<p>'+(run.danger>1?dangers.slice(1,run.danger):dangers.slice(0,1)).join(' · ')+'</p>'+
+      '<footer><small>'+(top<dangers.length?'Win danger '+top+' to unlock danger '+(top+1):'')+'</small><button id="begin">Start</button></footer></div>';
+    panel.querySelectorAll('[data-captain]').forEach(el=>{
+      const id=+el.dataset.captain;
+      for(const type of captains[id].fleet){
+        const icon=document.createElement('img');
+        icon.src=hullTexture(type).toDataURL();icon.alt='';
+        el.querySelector('i').append(icon);
+      }
+      el.onclick=()=>set(id,Math.min(run.danger,open[id]),'[data-captain="'+id+'"]');
+    });
+    panel.querySelectorAll('[data-danger]').forEach(el=>{
+      el.onclick=()=>set(run.captain,+el.dataset.danger,'[data-danger="'+el.dataset.danger+'"]');
+    });
+    panel.querySelector('#begin').onclick=()=>panel.close();
+  }
+  refresh();
+  panel.showModal();
+  panel.querySelector('#begin').focus();
+}
+function paintCaptain(){
+  if(captainButton.disabled)return;
+  box(16,128,232,92,p.ice);
+  box(20,132,224,84,p.shade);
+  text('CAPTAIN [C]',132,158,22,p.ice);
+  text(captains[run.captain].name,132,184,21,p.paper);
+  text('Danger '+run.danger,132,209,21,p.amber);
+}
 
 // Practice uses the same spins, promotions and combat as an ordinary run.
 const guideKey='flare-tug.flight-school.v1';
