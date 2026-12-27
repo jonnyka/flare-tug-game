@@ -20,8 +20,8 @@ function checkpoint(){
 function resumeGame(){
   const data=saves?.load();
   if(!data){
-    if(saves&&firstVisit())beginLesson();else update();
-    return;
+    if(!saves)return update();
+    return firstVisit()?beginLesson():newRun();
   }
   started=true;
   ({run,row,held,preferred,turn,speed,news,phase}=data);
@@ -43,7 +43,8 @@ function resumeGame(){
 function pauseGame(heading='PAUSED'){
   if(menuButton.disabled||panel.open||mixer.open||menu.open)return;
   menu.querySelector('h2').textContent=heading;
-  menu.querySelector('#summary').textContent='Wave '+run.wave+' / '+waveCount+(routeOf(run)==null?'':'    ·    '+routes[routeOf(run)][0])+'    ·    Hull '+run.hull+'/12    ·    '+run.credits+' CR    ·    Seed '+run.seed;
+  menu.querySelector('#summary').textContent=captains[run.captain].name+' · Danger '+run.danger+' · Seed '+run.seed+
+    '\nWave '+run.wave+' / '+waveCount+(routeOf(run)==null?'':' · '+routes[routeOf(run)][0])+' · Hull '+run.hull+'/12 · '+run.credits+' CR';
   menu.querySelector('#saveStatus').textContent=saves?saves.status:'Seeded practice. Autosave off.';
   menu.querySelector('#restart').textContent='New run';
   menu.querySelector('#resume').textContent=heading==='BATTLE READY'?'Replay battle':'Resume run';
@@ -58,5 +59,5 @@ menu.querySelector('#restart').onclick=e=>{
     menu.querySelector('#resume').focus();return;
   }
   saves?.write(null);started=false;menu.close();
-  run=start(seedOf());row=[0,1,2,4];preferred=0;turn=false;used=false;ready();
+  newRun();
 };

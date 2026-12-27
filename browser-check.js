@@ -27,6 +27,58 @@ async function check(browser){
  await page.goto(url);await page.getByRole('button',{name:'Resume run'}).click();assert.equal(await snapshot(),before);
  assert.deepEqual(errors,[]);
 }
+// Finishes the final wave with a fleet that cannot lose.
+const winRun=page=>page.evaluate(()=>{
+ run.wave=9;run.spins=1;run.branches={0:0,1:0,2:0,3:0,4:0};
+ run.fleet=[2,0,0,1,1,0].map(type=>({type,rank:7}));run.escort=0;run.escortCarrier=true;
+ deploy();while(!b.done)tick(run,b);
+});
+async function captainCheck(browser){
+ const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',err=>errors.push(String(err)));
+ page.setDefaultTimeout(10000);
+ const key=k=>page.keyboard.press(k);
+ const picker=page.locator('#captains'),state=()=>page.evaluate(()=>[run.captain,run.danger,run.fleet.map(s=>s.type).join('')]);
+ const fits=()=>page.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1&&panel.scrollHeight<=panel.clientHeight+1);
+ await page.goto(url);await page.getByRole('button',{name:'Skip tutorial'}).click();
+ // A new player sees one open captain.
+ await key('c');await picker.waitFor();
+ assert.equal(await page.locator('[data-captain]:enabled').count(),1);
+ assert.equal(await page.locator('[data-danger]:enabled').count(),1);
+ assert.ok(await fits());
+ await key('Escape');assert.equal(await page.locator('dialog[open]').count(),0);
+ await winRun(page);await page.waitForFunction(()=>phase==='end');
+ assert.equal(await page.evaluate(()=>unlocked),'Squadron leader, and danger 2 for Tug captain');
+ await key('Space');await picker.waitFor();
+ assert.equal(await page.locator('[data-captain]:enabled').count(),2);
+ await page.locator('[data-captain="1"]').click();
+ assert.deepEqual(await state(),[1,1,'003']);
+ await page.locator('[data-captain="0"]').click();await page.locator('[data-danger="2"]').click();
+ assert.deepEqual(await state(),[0,2,'002']);
+ await page.locator('[data-captain="1"]').click();
+ assert.deepEqual(await state(),[1,1,'003']);
+ await page.getByRole('button',{name:'Start',exact:true}).click();
+ // The first spin commits to the captain, and a reload keeps it.
+ await key('Space');await page.getByRole('button',{name:'Recruit',exact:true}).waitFor();
+ assert.ok(await page.getByRole('button',{name:'Captain',exact:true}).isHidden());
+ await page.reload();await page.getByRole('button',{name:'Resume run'}).click();
+ assert.deepEqual((await state()).slice(0,2),[1,1]);
+ await key('p');await key('Tab');await key('Enter');
+ await page.getByRole('button',{name:'Discard run and restart'}).click();
+ await picker.waitFor();assert.deepEqual(await state(),[1,1,'003']);
+ // The unlock link opens everything and leaves saved progress alone.
+ const saved=()=>page.evaluate(()=>localStorage.getItem('flare-tug.captains')),before=await saved();
+ await page.goto(url+'?unlock=all');await picker.waitFor();
+ for(let i=0;i<4;i++){
+  await page.locator('[data-captain="'+i+'"]').click();await page.locator('[data-danger="5"]').click();
+  assert.deepEqual((await state()).slice(0,2),[i,5]);assert.ok(await fits());
+ }
+ assert.equal(await page.evaluate(()=>run.hull),8);
+ assert.equal(await saved(),before);
+ await page.goto(url+'?seed=2');
+ assert.ok(await page.evaluate(()=>captainButton.hidden&&run.captain===0&&run.danger===1));
+ assert.deepEqual(errors,[]);
+}
 async function campaign(browser,input){
  const page=await browser.newPage({viewport:{width:800,height:450}});
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -91,11 +143,14 @@ async function campaign(browser,input){
 
 }
 (async()=>{
- for(const engine of ['chromium','firefox','webkit']){
+ const engines=['chromium','firefox','webkit'];
+ for(const engine of engines.filter(name=>!process.argv[2]||name===process.argv[2])){
    const browser=await pw[engine].launch({executablePath:process.env[engine.toUpperCase()+'_BIN']});
    try{
      await check(browser);
      console.log('PASS',engine,'offline save, demo isolation, keyboard and dialogs');
+     await captainCheck(browser);
+     console.log('PASS',engine,'captains, danger levels and unlocks');
      await campaign(browser,{chromium:'pad',firefox:'keyboard',webkit:'pointer'}[engine]);
    }finally{await browser.close()}
  }

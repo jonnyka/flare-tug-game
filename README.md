@@ -4,13 +4,15 @@
 
 [Play in the browser](https://jonnyka.github.io/flare-tug-game/) · [Watch the video](https://youtu.be/_MLs3a3-5sk)
 
-Build a fleet from four reels and escort a tug through nine waves. Three matching ships earn a bonus carrier. Turn one of those ships back and the convoy gets an escort instead. The escort stops the first breach. If you break a triple, the bonus carrier also escorts the tug and stops a second breach. Neither escort joins your permanent fleet.
+Build a fleet from four reels and escort a tug through nine waves. Three matching ships earn a bonus ship, which is a carrier for the first captain. Turn one of those ships back and the convoy gets an escort instead. The escort stops the first breach. If you break a triple, the bonus ship also escorts the tug and stops a second breach. Neither escort joins your permanent fleet.
 
 ## Quick start for judges
 
 Open the game in a desktop browser. Start with the short tutorial, or skip it and press E on wave 1 for the escort drill. In the drill, take the triple, replay, then press G before taking the same roll. Press T or Escape to return and V to mute.
 
 To play the opening of the video, open [seed 540](https://jonnyka.github.io/flare-tug-game/?seed=540), spin, hold reels 2 and 3 and respin.
+
+To try every captain and danger level without winning first, open [the unlock link](https://jonnyka.github.io/flare-tug-game/?unlock=all). It does not change saved progress.
 
 ## Play locally
 
@@ -37,6 +39,31 @@ After waves 3 and 6 you choose a route for the next three waves. You can use eac
 
 A stalker cannot be hit by guns and deals 3 hull damage. Each escort stops one. Wave 4 brings one stalker on any route, and wave 9 brings two. The readout under the tug has one slot per stalker. A check means an escort will stop it, and −3 means it will hit the hull.
 
+## Captains and danger
+
+Pick a captain before the first spin of a run. Winning a run opens the next captain, and danger 2 for the captain who won. A win at the highest open danger opens the next one.
+
+| Captain | Starting fleet | Rule |
+| --- | --- | --- |
+| Tug captain | 2 fighters, 1 frigate | Jackpots add a carrier |
+| Squadron leader | 2 fighters, 1 engineer | Fighters replace carriers. Fighter damage −10% |
+| Bombardier | 2 bombers, 1 frigate | Bombers replace carriers. Bomber damage 2.5× |
+| Commodore | 2 frigates, 1 bomber | Frigates replace carriers. Frigate damage +10% |
+
+A ship that replaces carriers takes their place on the reels, in the shop, in salvage and as the jackpot bonus.
+
+Each danger level keeps the rules of the levels below it.
+
+| Danger | Added rule |
+| --- | --- |
+| 1 | Standard rules |
+| 2 | Enemy hull +10% |
+| 3 | Shop prices +1 CR |
+| 4 | Enemy speed +10% |
+| 5 | Start hull 8 |
+
+Run `node fleet-sim.js captains` to compare fleets built around one ship type under each captain, and `node fleet-sim.js danger` for each danger level.
+
 ## Saving a run
 
 The game saves decisions in local browser storage. Reopen the same file or URL in the same browser profile. A roll resumes on the same symbols, with your holds and escort choice intact. An interrupted battle replays from launch. Cleared waves restore their results without paying twice. A finished run clears the checkpoint. Practice and seeded links leave the main save alone.
@@ -59,6 +86,7 @@ Press P or select the wave number to check save status, resume or start a new ru
 | F | Toggle battle speed |
 | T | Start or skip training |
 | V | Mute or unmute. Select the speaker beside the speed control to adjust music, effects and voice. |
+| C | Pick a captain and a danger level before the first spin or purchase. |
 | E | Try the escort drill before spinning on wave 1. Replay both choices, then return to your run. |
 
 Use Tab and Enter to focus and activate cockpit controls. The arrow keys cycle between ship groups on a settled roll. Space always takes the main action outside dialogs.
@@ -77,7 +105,7 @@ Development began December 17, 2026, before the developer learned of the Starfie
 
 - Jonny directed the game, chose the visual direction and reviewed playable builds. Slotbound inspired the idea of recruiting a fleet through reels.
 - OpenAI Codex wrote the base game: gameplay, rendering, training, simulations, tests and build tooling. The cockpit background was generated through Codex. Ship sprites are drawn procedurally.
-- Claude Code added routes, stalkers and the late-wave balance, with their tests and simulations. It also reviewed the project and drafted and checked player-facing text. Claude Sonnet reviewed the tutorial and equipment wording and independently flagged unclear instructions.
+- Claude Code added routes, stalkers, captains, danger levels and the late-wave balance, with their tests and simulations. It also reviewed the project and drafted and checked player-facing text. Claude Sonnet reviewed the tutorial and equipment wording and independently flagged unclear instructions.
 
 ## ElevenLabs audio
 
@@ -101,7 +129,7 @@ Run `node boss-sim.js` to compare ending hull on matched seeds. It samples final
 
 ## Optional release checks
 
-With Playwright and its Chromium, Firefox and WebKit browsers installed, run `node browser-check.js` after building. It uses isolated profiles and checks offline recovery, seeded practice, menu navigation and a nine-wave campaign with simulated gamepad, keyboard and pointer input. The campaign starts with a stronger fleet, picks both routes and turns ships back against stalkers. Physical controller and operating system testing are separate.
+With Playwright and its Chromium, Firefox and WebKit browsers installed, run `node browser-check.js` after building. Add `chromium`, `firefox` or `webkit` to check one browser. It uses isolated profiles and checks offline recovery, seeded practice, menu navigation, captain unlocks and a nine-wave campaign with simulated gamepad, keyboard and pointer input. The campaign starts with a stronger fleet, picks both routes and turns ships back against stalkers. Physical controller and operating system testing are separate.
 
 ## Rights
 

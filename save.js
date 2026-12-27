@@ -19,6 +19,9 @@ function runStore(storage){
       // Saves from before routes have no route list.
       r.routes??=[null,null];
       if(!Array.isArray(r.routes)||r.routes.length!==2||!r.routes.every(v=>v===null||int(v,2)))return;
+      // Saves from before captains belong to the first one.
+      r.captain??=0;r.danger??=1;
+      if(!int(r.captain,3)||!int(r.danger,5)||!r.danger)return;
       if(!list(data.row,5)||data.row.length!==4||!data.row.some(v=>v!==5))return;
       if(!Array.isArray(data.held)||data.held.length!==4||!data.held.every(v=>typeof v==='boolean'))return;
       if(data.preferred!==null&&!int(data.preferred,3))return;

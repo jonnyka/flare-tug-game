@@ -44,7 +44,7 @@ function deploy(){
 }
 function between(){
   if(run.wave%2===0&&options(run).length){
-    return choose('WAVE '+run.wave+' CLEAR   /   PICK EQUIPMENT',options(run).map(id=>[...equipment[id],id]),id=>{
+    return choose('WAVE '+run.wave+' CLEAR   /   PICK EQUIPMENT',options(run).map(id=>[...gear(run,id),id]),id=>{
       run.perks.push(id);chart();
     });
   }
@@ -61,7 +61,7 @@ function chart(){
 }
 function ready(){
   sound.reset();sound.forecast(run);
-  phase='ready';b=null;struck=blocked=null;held=[];news='';update();
+  phase='ready';b=null;struck=blocked=null;held=[];news=unlocked='';update();
 }
 const shop=button('Shop',740,0,265,60,openShop);
 function openShop(){
@@ -127,7 +127,7 @@ function manage(){
       '<section id="bonuses" hidden><p>Front takes fire first. Ships return next wave.</p>'+
       (order?'<p>'+orderLabel(order)+' · '+orderInfo(order,ships)[1]+'</p>':'')+
       factions.map(([name,classes,effect],i)=>'<small class="'+(points[i]>=3?'active':'')+'">'+name+' '+points[i]+'/3 · '+classes+' · '+effect+'</small>').join('')+
-      '<br>'+run.perks.map(i=>'<small>'+equipment[i].join(' · ')+'</small>').join('')+'</section>';
+      '<br>'+run.perks.map(i=>'<small>'+gear(run,i).join(' · ')+'</small>').join('')+'</section>';
     const info=panel.querySelector('#info'),roster=panel.querySelector('#roster');
     info.onclick=()=>{
       roster.hidden=!roster.hidden;
@@ -216,11 +216,12 @@ function canTurn(){
 function groupName(pick){
   return pick.count+' '+types[pick.type]+(pick.count===1?'':'s');
 }
+const starName=()=>types[starOf(run)];
 function guardText(){
   const pick=selection();
   const after=prize(row,row.indexOf(pick.type),true);
-  if(pick.count===3)return groupName(after)+' · carrier joins escort · block 2 breaches';
-  return groupName(after)+(after.bonus?' + carrier':'')+' · block 1 breach';
+  if(pick.count===3)return groupName(after)+' · '+types[pick.type]+' + '+starName()+' escort · block 2 breaches';
+  return groupName(after)+(after.bonus?' + '+starName():'')+' · block 1 breach';
 }
 const mixer=document.getElementById('mixer');
 const speakerButton=button('Audio settings',1006,0,62,60,()=>{
@@ -290,6 +291,8 @@ function update(){
   const order=bossOrder(run);
   if(order&&['ready','pick'].includes(phase))output.textContent+=' '+orderLabel(order)+' '+orderInfo(order,run.fleet).slice(1).join('. ');
   if(['ready','pick'].includes(phase)&&stalkers(run))output.textContent+=' Stalkers: '+stalkers(run)+'. Only escorts stop them.';
+  captainButton.disabled=captainButton.hidden=!fresh();
+  if(unlocked)output.textContent+=' Unlocked: '+unlocked+'.';
   guideControls();checkpoint();
 }
 function spin(again=false){
@@ -302,12 +305,12 @@ function spin(again=false){
 }
 function aux(){
   if(phase==='ready'){news='Defend the convoy';deploy()}
-  else if(phase==='end'){run=start(run.seed);ready()}
+  else if(phase==='end'){run=start(run.seed,run.captain,run.danger);ready()}
   else if(!radar.disabled)spin(true);
 }
 function advance(){
   if(suspended&&phase==='report')return lessonSummary();
-  if(phase==='end'){run=start(seedOf());ready()}
+  if(phase==='end')newRun();
   else if(phase==='ready')run.spins?spin():aux();
   else if(phase==='report')between();
   else if(phase==='pick'){
@@ -316,7 +319,7 @@ function advance(){
     turn=false;
     if(sent)sound.speak('escort');
     else sound.notes(reward.bonus?[294,370,440,587,880,1175]:[370,494]);
-    news=(reward.bonus?'JACKPOT + CARRIER   /   ':'')+'+'+groupName(reward)+
+    news=(reward.bonus?'JACKPOT + '+starName().toUpperCase()+'   /   ':'')+'+'+groupName(reward)+
       (reward.upgrades.length?'   /   → '+reward.upgrades.join(', '):'');
     phase='ready';held=[];
     if(drill)return deploy();
@@ -347,6 +350,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.code==='KeyT')tutor.click();
   if(e.code==='KeyE')practice.click();
+  if(e.code==='KeyC'){e.preventDefault();captainButton.click()}
   if(e.code==='Space'){e.preventDefault();action.click()}
   if(e.code==='KeyR'&&phase!=='ready')radar.click();
   if(e.code==='KeyL'&&phase==='ready')radar.click();
@@ -572,7 +576,7 @@ function recap(){
   if(b.salvage!==undefined)details.push('Salvaged '+types[b.salvage].toLowerCase());
   if(run.hull&&routeOf(run)===0)details.push('Relay +1 spin');
   if(run.hull&&b.banked&&run.wave<waveCount)details.push(b.banked+' spin'+(b.banked===1?'':'s')+(b.damage?' lost':' kept'));
-  box(710,160,905,204,'#090d24f5');
+  box(710,160,905,unlocked?254:204,'#090d24f5');
   box(710,160,905,4,p.ice);
   text('WAVE '+run.wave+' · '+(run.hull?'CLEAR':'LOST'),1162,211,26,p.ice);
   stats.forEach(([icon,label,color],i)=>{
@@ -581,6 +585,7 @@ function recap(){
     text(label,x+132,details.length?270:289,24,color);
   });
   if(details.length)text(details.join(' · '),1162,329,21);
+  if(unlocked)text('Unlocked '+unlocked,1162,382,22,p.amber);
 }
 function field(now){
   c.drawImage(sky,0,60,1672,480);
@@ -602,7 +607,7 @@ function field(now){
     c.save();c.translate(142,147);c.scale(-1,1);ship(escort,0,0,6);c.restore();
     const backup=b?b.escortCarrier:run.escortCarrier;
     if(backup){
-      c.save();c.translate(142,91);c.scale(-1,1);ship(4,0,0,5);c.restore();
+      c.save();c.translate(142,91);c.scale(-1,1);ship(starOf(run),0,0,5);c.restore();
     }
     text(backup?'2 ESCORTS':'1 ESCORT',142,203,21,p.mint);
   }
@@ -613,9 +618,9 @@ function field(now){
     box(20,132,224,84,p.shade);
     text(turn?'UNDO [G]':'TURN BACK [G]',132,165,24,turn?p.mint:p.amber);
     const triple=selection().count===3;
-    text(turn?(triple?'Keep carrier':'+1 recruit'):(triple?'Send carrier':'−1 recruit'),132,198,21,p.paper);
+    text(turn?(triple?'Keep '+starName().toLowerCase():'+1 recruit'):(triple?'Send '+starName().toLowerCase():'−1 recruit'),132,198,21,p.paper);
   }
-  drawCover();
+  paintCaptain();drawCover();
   const ships=b?b.units:run.fleet.slice(0,berths);
   ships.forEach((s,i)=>{
     if(b&&!s.armor)return;
@@ -685,7 +690,7 @@ function reels(now){
     const shift=moving&&!reduced?Math.max(0,1-(now-spun)/(440+i*155))**2*9:0;
     c.save();c.beginPath();c.roundRect(x-96,596,192,226,20);c.clip();
     for(let j=Math.floor(shift)-1;j<=Math.floor(shift)+2;j++){
-      const id=j===0?row[i]:(row[i]+j+15)%5,y=708+Math.round((j-shift)*126);
+      const id=j===0?row[i]:enlist(run,(row[i]+j+15)%5),y=708+Math.round((j-shift)*126);
       box(x-97,y-63,194,126,'#ffe5bc');box(x-97,y+59,194,4,'#ad845c');
       if(j===0&&i===diverted){
         box(x-97,y-63,194,122,p.mint);
@@ -719,9 +724,9 @@ function reels(now){
   if(phase==='battle')line=run.fleet.slice(0,6).filter((s,i)=>b.units[i].armor).length+' active   /   '+foes+(foes===1?' hostile':' hostiles')+factions.filter((_,i)=>b.points[i]>=3).map(f=>'   /   '+f[0]).join('');
   if(phase==='battle'&&b.events.length&&b.tick<160)line=b.events.at(-1);
   if(phase==='spin')line='';
-  if(picking)line='+'+groupName(reward)+(reward.bonus?'  +  CARRIER':'')+
+  if(picking)line='+'+groupName(reward)+(reward.bonus?'  +  '+starName().toUpperCase():'')+
     '   /   '+jobs[reward.type]+'   /   '+(used?'TAKE':'Hold + respin [R]');
-  if(canTurn())line=turn?'TAKE   /   '+guardText():groupName(reward)+(reward.bonus?' + carrier':'')+'   /   [G] Block '+(reward.count===3?'2 breaches':'1 breach');
+  if(canTurn())line=turn?'TAKE   /   '+guardText():groupName(reward)+(reward.bonus?' + '+starName():'')+'   /   [G] Block '+(reward.count===3?'2 breaches':'1 breach');
   if(phase==='battle'&&b.prevented)line='Escort intercepted   /   '+b.prevented+' hull saved';
   if(phase==='battle'&&b.order&&b.tick<b.order.tick+65){
     line=b.order.result||b.order.name+' in '+((b.order.tick-b.tick)/30).toFixed(1)+'s   /   '+orderInfo(b.order,b.units)[1];
@@ -744,6 +749,7 @@ function draw(now){
       phase=run.hull&&run.wave<waveCount?'report':'end';
       news=phase==='report'?'Next · Wave '+(run.wave+1):
         (run.hull?'Convoy escaped':'Convoy lost')+'   /   '+run.kills+' kills   /   '+run.jackpots+' jackpots';
+      if(phase==='end')recordWin();
       if(drill)finishPractice();
       else update();
     }
@@ -769,7 +775,7 @@ function draw(now){
 }
 main.addEventListener('click',e=>{
   const el=e.target.closest('button');
-  if(el&&!suspended&&!menu.open&&!mixer.open&&![tutor,practice,menuButton,speakerButton].includes(el))started=true;
+  if(el&&!suspended&&!menu.open&&!mixer.open&&![tutor,practice,menuButton,speakerButton,captainButton].includes(el)&&!el.closest('#captains'))started=true;
   if(el&&!locks.includes(el)&&![guard,radar,action].includes(el))sound.notes([520],.03,.065);
 },true);
 art.onload=()=>{c.imageSmoothingEnabled=false;makeSky();resumeGame();requestAnimationFrame(draw)};

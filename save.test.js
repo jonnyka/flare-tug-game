@@ -33,3 +33,13 @@ test('denied browser storage cannot stop play',()=>{
   assert.equal(s.load(),undefined);s.write(null);
   assert.match(s.status,/off/);
 });
+test('a save from before captains resumes with the first captain',()=>{
+  const {state,storage,data}=setup(),s=runStore(storage);
+  delete state.run.captain;delete state.run.danger;
+  s.write(state);
+  const {run}=runStore(storage).load();
+  assert.deepEqual([run.captain,run.danger],[0,1]);
+  state.run.captain=4;
+  data.clear();data.set('flare-tug.run',JSON.stringify({...state,version:1}));
+  assert.equal(runStore(storage).load(),undefined);
+});
