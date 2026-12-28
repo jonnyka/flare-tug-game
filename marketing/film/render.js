@@ -61,7 +61,7 @@ async function part(from,to,tapeFrom,tapeTo,frameDone){
   }
   const tape=[at('tape')-3,at('break')];
   if(mode==='stills'){
-    const times=args.map(Number).sort((a,b)=>a-b),lanes=Array.from({length:Math.min(5,times.length)},()=>[]);
+    const times=args.map(Number).sort((a,b)=>a-b),lanes=Array.from({length:Math.min(Number(process.env.WORKERS||5),times.length)},()=>[]);
     times.forEach((t,i)=>lanes[Math.floor(i*lanes.length/times.length)].push(t));
     await Promise.all(lanes.map(async lane=>{
       const {browser,page}=await open();let done=0;

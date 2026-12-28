@@ -2,7 +2,7 @@
 
 [![Flare Tug](marketing/cover.jpg)](https://jonnyka.github.io/flare-tug-game/)
 
-[Play in the browser](https://jonnyka.github.io/flare-tug-game/) · [Watch the video](https://youtu.be/_MLs3a3-5sk)
+[Play in the browser](https://jonnyka.github.io/flare-tug-game/) · [Watch the video](https://youtu.be/v7mmLUSCh1g)
 
 Build a fleet from four reels and escort a tug through nine waves. Three matching ships earn a bonus ship, which is a carrier for the first captain. Turn one of those ships back and the convoy gets an escort instead. The escort stops the first breach. If you break a triple, the bonus ship also escorts the tug and stops a second breach. Neither escort joins your permanent fleet.
 

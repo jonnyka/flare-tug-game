@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
 const [film,cover,out,previews]=process.argv.slice(2).map(p=>path.resolve(p));
 const marks=Object.fromEntries(JSON.parse(fs.readFileSync(path.join(path.dirname(film),'timeline.json'))).marks);
 // Seconds after a scene mark in the film
-const shots={roll:['jackpot',.7],lost:['lost',-.2],won:['block1',.1],swap:['blackout',3.3]};
+const shots={roll:['jackpot',.7],lost:['lost',-.2],won:['block1',.1],swap:['blackout',5.2],design:['design',2.2],event:['event',2.4],challenges:['title',-.5]};
 const ffmpeg=(...args)=>execFileSync('ffmpeg',['-y','-v','error',...args]);
 (async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'flare-deck-'));

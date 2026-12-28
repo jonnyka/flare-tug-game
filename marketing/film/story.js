@@ -1,8 +1,7 @@
-// The film run needs the rules at tag film-final. Later balance changes replay it differently.
 // Replays the film's run through the game rules and returns the state before every roll and launch.
 // decisions.json holds only choices. Any rule change that breaks the story fails here.
 const assert=require('node:assert/strict');
-const {start,spinCost,prize,recruit,battle,tick,absorb,swapShips,options,pickRoute,nextWave}=require('../../fleet');
+const {start,spinCost,prize,recruit,battle,tick,absorb,swapShips,options,pickRoute,nextWave,draft,settle,eventAt,deals,designs,routeChoices}=require('../../fleet');
 const {seed,waves}=require('./decisions.json');
 function fight(run){
   const b=battle(run);
@@ -48,11 +47,18 @@ function story(){
     const b=fight(run);
     assert.ok(run.hull>0);
     shot.result={ticks:b.tick,damage:b.damage,prevented:b.prevented,hull:run.hull,order:b.order?.result};
-    if(wave.perk!==undefined){assert.ok(options(run).includes(wave.perk));run.perks.push(wave.perk)}
-    if(wave.route!==undefined)assert.ok(pickRoute(run,wave.route));
+    if(wave.perk!==undefined){
+      shot.perk=options(run).indexOf(wave.perk);
+      assert.ok(shot.perk>=0);run.perks.push(wave.perk);
+    }
     shot.after=structuredClone(run);
+    if(wave.design!==undefined){shot.design=designs.indexOf(wave.design);assert.ok(draft(run,wave.design))}
+    if(wave.route!==undefined){shot.route=routeChoices(run).indexOf(wave.route);assert.ok(pickRoute(run,wave.route))}
     out.push(shot);
-    if(run.wave<9)nextWave(run);
+    if(eventAt(run)!==null){
+      assert.ok(deals(run)[wave.deal].available);
+      shot.deal=wave.deal;settle(run,wave.deal);
+    }else if(run.wave<9)nextWave(run);
   }
   return {seed,shots:out};
 }

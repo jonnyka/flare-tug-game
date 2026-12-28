@@ -26,7 +26,8 @@ td:first-child{width:400px;color:#ffbf45;font-weight:bold;font-size:32px}
 tr:last-child td{border-bottom:3px solid #2b2766}
 .stack p+h2{margin-top:36px}
 code{color:#5feaff;font:inherit}
-.built td{padding-top:38px;padding-bottom:38px;font-size:32px}
+.built td{padding-top:32px;padding-bottom:32px;font-size:32px}
+.tight{margin-top:30px}.tight td{padding-top:11px;padding-bottom:11px}
 .built td:first-child{font-size:36px}
 </style>
 <section class="cover"><img src="cover.jpg"></section>
@@ -68,11 +69,24 @@ code{color:#5feaff;font:inherit}
 </section>
 
 <section>
+  <h1 style="margin-bottom:36px">Every run asks for new choices</h1>
+  <div class="cols three">
+    <div><img class="shot" src="design.jpg"><h2>Ship designs</h2><p>After wave 1, add a Warden, a Snare or a Prospector to the reels. It replaces one ship type.</p></div>
+    <div><img class="shot" src="event.jpg"><h2>Events</h2><p>Waves 5 and 7 end with an event. Each deal names its exact cost and gain.</p></div>
+    <div><img class="shot" src="challenges.jpg"><h2>Challenges</h2><p>Six fixed runs, each with one changed rule. The first win opens them.</p></div>
+  </div>
+  <table class="tight">
+    <tr><td>Specialists</td><td>Waves 5, 7 and 8 each bring a different specialist. The forecast says what stops it.</td></tr>
+    <tr><td>Equipment</td><td>Twelve pieces. You pick one after waves 2, 4, 6 and 8.</td></tr>
+    <tr><td>Captains</td><td>Four captains with their own starting ships, and five danger levels.</td></tr>
+  </table>
+</section>
+<section>
   <h1>The pilot warns you before launch</h1>
   <div class="cols" style="grid-template-columns:1090px 1fr">
     <img class="shot" src="swap.jpg">
     <div class="stack">
-      <h2>“Blackout incoming. Engineer to slot four.”</h2><p>The line plays before wave 6. Swap an engineer into slot 4 and the rear guns keep firing.</p>
+      <h2>“Blackout incoming. Engineer to slot four.”</h2><p>The line plays before wave 6. Swap an engineer, or a foundry, its upgrade, into slot 4 and the rear guns keep firing.</p>
       <h2>ElevenLabs in the game</h2><p>Ten pilot lines, five sound effects and one music loop. All 16 clips play offline.</p>
       <h2>Playing muted</h2><p>The forecast shows the same warning and the same counter.</p>
     </div>
@@ -84,7 +98,7 @@ code{color:#5feaff;font:inherit}
   <table>
     <tr><td>Jonny</td><td>Directed the design, chose the look and tested the builds. Spinning felt automatic in an early build, so a jackpot can now be traded for protection.</td></tr>
     <tr><td>OpenAI Codex</td><td>Wrote the base game, the ship renderer, seeded combat, saves, controls and tests, and generated the cockpit art.</td></tr>
-    <tr><td>Claude Code</td><td>Added routes, stalkers and the late-wave balance with their tests. It also edited the game text and built the video from replayed game frames.</td></tr>
+    <tr><td>Claude Code</td><td>Added routes, stalkers, ship designs, events, specialists, captains, challenges, battle effects and the late-wave balance with their tests. It also edited the game text and built the video from replayed game frames.</td></tr>
     <tr><td>ElevenLabs</td><td>Eleven Flash v2.5 voices the pilot. Eleven Music and Sound Effects supply the score and the combat sounds.</td></tr>
   </table>
 </section>
@@ -98,8 +112,8 @@ code{color:#5feaff;font:inherit}
       <h2>Drawing</h2><p><code>ships.js</code> builds every ship sprite in code. <code>bridge.js</code> draws the cockpit on one canvas.</p>
     </div>
     <div class="stack">
-      <h2>Checks</h2><p>43 automated tests pass. A script plays all nine waves in Chromium, Firefox and WebKit with pad, keyboard and pointer input.</p>
-      <h2>Balance</h2><p>Scripted players run 300 seeds. One that never escorts wins 75% of them, and one that turns ships back wins 80%.</p>
+      <h2>Checks</h2><p>97 automated tests pass. A script plays all nine waves in Chromium, Firefox and WebKit with pad, keyboard and pointer input.</p>
+      <h2>Balance</h2><p>Scripted players run 300 seeds. One that never escorts wins 59% of them, and one that turns ships back wins 68%.</p>
       <h2>Try the opening of the video</h2><p>Add <code>?seed=540</code> to the address. Spin, hold reels 2 and 3, then respin for three fighters and a carrier.</p>
     </div>
   </div>

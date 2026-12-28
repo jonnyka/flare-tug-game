@@ -14,7 +14,7 @@ const sections=[
   ['Build','keep',['fast drums','rising synth riser','danger','ends abruptly']],
   ['Break','lost',['near silence','single low pulse','no drums']],
   ['Climax','send',['biggest section','full drums','soaring synth lead','heroic']],
-  ['Outro','won',['triumphant resolve','major lift','drums stop','long final chord ringing out']]
+  ['Outro','outro',['triumphant resolve','major lift','drums stop','long final chord ringing out']]
 ];
 const chunks=sections.map(([name,from,styles],i)=>{
   const end=i+1<sections.length?at[sections[i+1][1]]:at.end+1;

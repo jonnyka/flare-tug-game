@@ -14,7 +14,7 @@ Finished files go to `dist/starfield`, which is not in Git. This folder holds wh
 
 ## Film
 
-The film replays one run on seed 540. `film/decisions.json` lists every hold, pick, swap and route. `film/story.js` plays them through `fleet.js` and stops if the story no longer holds, for example after a balance change. `film/film.js` directs the camera, clicks and captions. `film/render.js` steps the built game one frame at a time, so the result does not depend on the speed of the computer.
+The film replays one run on seed 540. `film/decisions.json` lists every hold, pick, swap, design, deal and route. `film/story.js` plays them through `fleet.js` and stops if the story no longer holds, for example after a balance change. `film/film.js` directs the camera, clicks and captions. `film/render.js` steps the built game one frame at a time, so the result does not depend on the speed of the computer.
 
 ```sh
 export NODE_PATH=/path/to/node_modules CHROMIUM_BIN=/path/to/chrome-headless-shell

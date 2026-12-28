@@ -16,7 +16,7 @@
       "slot": "starfield-pdf",
       "file": "dist/starfield/flare-tug-pitch.pdf",
       "source": "marketing/deck/build.js",
-      "note": "Seven pages. The shots are film frames, so rebuild it after the film."
+      "note": "Eight pages. The shots are film frames, so rebuild it after the film."
     },
     {
       "slot": "starfield-cover",

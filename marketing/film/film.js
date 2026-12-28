@@ -26,8 +26,8 @@ async function until(test,limit=20){
 // Games
 class Game{
   constructor(id){this.box=$(id);this.frame=this.box.querySelector('iframe');this.rate=1;this.alpha=1;this.panel=1;this.on=false;this.sent=0;this.pending=[];this.last={}}
-  async load(){
-    this.frame.src='/game?seed='+story.seed;
+  async load(query='seed='+story.seed){
+    this.frame.src='/game?'+query;
     await new Promise(done=>this.frame.onload=done);
     this.win=this.frame.contentWindow;
     for(let i=0;i<200&&!this.win.film.queue.length;i++)await new Promise(r=>setTimeout(r,20));
@@ -44,7 +44,7 @@ class Game{
   // Load a state that the rules produced. The previous reel row stays on the drums.
   set(run,row,phase='ready'){
     this.win.film.next=JSON.stringify({run,row});
-    this.eval(`{const s=JSON.parse(film.next);panel.close();b=null;run=s.run;row=s.row;held=[];phase='${phase}';news='';turn=false;preferred=null;speed=1;used=left()===0;sound.reset();update()}`);
+    this.eval(`{const s=JSON.parse(film.next);panel.close();b=null;run=s.run;row=s.row;held=[];phase='${phase}';news='';turn=false;preferred=null;speed=1;used=left()===0;sound.reset();still();launchAt=endedAt=NEVER;struck=blocked=null;update()}`);
   }
   // Launch with the fleet as arranged for this wave.
   launch(run,speed=2){
@@ -85,10 +85,11 @@ class Game{
     });
   }
 }
-const A=new Game('A'),B=new Game('B');
+// C holds the captain and challenge lists.
+const A=new Game('A'),B=new Game('B'),C=new Game('C'),games=[A,B,C];
 let hero=A,spare=B;
 function show(game){
-  for(const g of [A,B]){g.on=g===game;g.box.classList.toggle('on',g.on)}
+  for(const g of games){g.on=g===game;g.box.classList.toggle('on',g.on)}
   game.box.classList.remove('top');game.alpha=1;game.step();
   hero=game;spare=game===A?B:A;
 }
@@ -110,6 +111,8 @@ const WIDE={x:836,y:418,s:1920/1672},CUT={x:898,y:712,s:2.06},REELS={x:950,y:603
 const tugView={x:-400,y:237,s:2.03};
 // The tug, its escorts and the stalker count under it
 const guardView={x:-400,y:268,s:1.788};
+// The notes on the next wave
+const FORECAST={x:1167,y:245,s:1.9};
 const move=(to,sec,ease)=>tween(cam,{...to},sec,ease);
 // Close shots hide the cockpit's message line, which the frame would cut.
 const close=(to,sec)=>{tween(grade,{line:1},.2);move(to,sec)};
@@ -129,6 +132,8 @@ function place(el){
 const cap={text:'',alpha:0,turn:0};
 const hush=()=>{cap.turn++;tween(cap,{alpha:0},.15)};
 async function say(text){
+  // Longer lines would run into the hull bar.
+  if(hull.alpha===1&&text.replace(/<.*?>/g,'').length>45)throw Error('Caption too long: '+text);
   const turn=++cap.turn;
   if(cap.alpha>0)await tween(cap,{alpha:0},.12);
   if(turn===cap.turn){cap.text=text;tween(cap,{alpha:1},.18)}
@@ -285,14 +290,36 @@ async function fight(run,{speed=2,rate=1,to=null,after=1}={}){
   if(to!==null)hero.eval('speed='+after);
 }
 const during=test=>until(()=>test()||hero.phase!=='battle');
+// Launch plan of a wave, shown before the start
+async function ready(run,news=' '){
+  spare.set(run,rowNow);spare.rate=1;spare.eval(`news='${news}'`);
+  await blend(spare,.2);
+}
+// The game's own boss introduction, in full
+async function introduce(text){
+  hero.eval('jumpAt=NEVER;introAt=clock;alarmed=false');say(text);
+  await until(()=>!hero.eval('introducing()'));await wait(.25);
+}
+// The battle ends, its last explosion plays out and the result slides in.
+async function finish(rate=1,rest=.5){
+  tween(hero,{rate},.3);await until(()=>hero.phase!=='battle');
+  tween(hero,{rate:1},.2);await wait(.35);hush();await until(()=>hero.eval('resultShown()')>=1);await wait(rest);
+}
+// Open the next dialog, read it, then mark one option.
+async function decide(option,intro,choice,{read=1.1,rest=1.5}={}){
+  hero.panel=0;hero.click('action');say(intro);
+  await tween(hero,{panel:1},.3);await wait(read);
+  const button=`panel.querySelectorAll('.option')[${option}]`;
+  hero.eval(`${button}.focus()`);say(choice);await wait(rest);
+  hero.eval(`${button}.style.background='#6a5a2c'`);await wait(.15);
+  await tween(hero,{panel:0},.25);
+}
 // A wave that passes quickly
 async function skim(wave,text){
   const shot=story.shots[wave-1],last=shot.rolls.length-1;
   await reelCut(wave,last,{fast:2.2,sec:.5});
-  if(shot.rolls[last].turn){hero.click('guard');say(text);await wait(.5)}
-  await press('action');await wait(.1);
-  if(!shot.rolls[last].turn)say(text);
-  await fight(shot.launch,{rate:shot.result.ticks<150?1.6:2.4});await wait(.7);
+  await press('action');await wait(.1);say(text);
+  await fight(shot.launch,{rate:shot.result.ticks<150?1.6:2.4});await finish(1,.35);
 }
 
 async function direct(){
@@ -314,29 +341,31 @@ async function direct(){
   await roll(W[1].rolls[1],{fast:1.8});rowNow=W[1].rolls[1].row;
   await press('action');say('Three carriers merge into a stronger ship.');await wait(2.3);
   mark('fight');say('Then your fleet fights.');
-  await fight(W[1].launch,{speed:1});await wait(.5);
+  await fight(W[1].launch,{speed:1});await finish();
+  mark('design');
+  await decide(W[1].design,'Add one design to the reels.','A Warden weakens every enemy shot.');
 
   await skim(2,'The fleet grows every wave.');
+  mark('equipment');
+  await decide(W[2].perk,'Pick equipment after every second wave.','Drone hits now drop mines.',{read:.9,rest:1.2});
 
   // Wave 3, first boss
-  await reelCut(3,1,{fast:1.6});await wait(.35);
-  await press('action');say('Every third wave brings a boss.');
-  tween(grade,{line:1},.3);move({x:1167,y:245,s:1.9},.7);await wait(1.8);tween(grade,{line:0},.3);move(WIDE,.6);await wait(.3);
-  await fight(W[3].launch,{to:70});
+  const ram=W[3].rolls.at(-1);
+  await cut(3,ram.before,' ');move(WIDE,.7);await wait(.3);
+  mark('ram');await introduce('Every third wave brings a boss.');
+  await roll(ram,{fast:1.8});rowNow=ram.row;await wait(.2);
+  await press('action');await wait(.35);await ready(W[3].launch);await wait(.1);
+  hush();await fight(W[3].launch,{to:70});
   await during(()=>hero.eval('!!b.order.result'));
-  say('An armored lead ship stops its ram.');await wait(1.1);hero.eval('speed=2');
-  tween(hero,{rate:1.6},.3);await until(()=>hero.phase!=='battle');hero.rate=1;await wait(.5);
+  say('An armored lead ship stops its ram.');await wait(.6);
+  await finish(1.3,.2);
 
   // Fork
-  mark('fork');say('Choose the route ahead.');
-  hero.panel=0;hero.click('action');tween(hero,{panel:1},.3);await wait(1);
-  const option=`panel.querySelectorAll('.option')[${W[4].launch.routes[0]}]`;
-  hero.eval(`${option}.focus()`);await wait(.3);say('Relay Belt adds a spin every wave.');await wait(1.5);
+  mark('fork');
+  await decide(W[3].route,'Choose the route ahead.','Relay Belt adds a spin every wave.',{read:.9});
 
   // Wave 4. A stalker, and the escort that stops it.
   const guarded=W[4].rolls.at(-1);
-  hero.eval(`${option}.style.background='#6a5a2c'`);await wait(.15);
-  await tween(hero,{panel:0},.25);
   await cut(4,guarded.before,' ');move(WIDE,.8);
   mark('stalkers');hero.eval(`sound.speak('stalker')`);
   await wait(.5);say('A stalker. Your guns cannot hit it.');await wait(2.2);
@@ -349,20 +378,24 @@ async function direct(){
   await during(()=>hero.eval('b.prevented')>0);
   mark('block0');say('Blocked.');await wait(.7);wide(.6);await wait(.9);
 
-  // Wave 5. A boarding pod, and the frigate that takes the hit.
-  await reelCut(5,1,{fast:2,sec:.5});
-  await press('action');say('A boarding pod targets the mothership.');await wait(2.1);
-  hero.set(W[5].launch,rowNow);hero.eval("news=' '");
-  say('The dreadnought moves in to block it.');await wait(1.6);
-  await fight(W[5].launch,{speed:1});await wait(.6);
+  // Wave 5. A specialist, and a boarding pod that meets the Warden from wave 1.
+  await reelCut(5,W[5].rolls.length-1,{fast:2,sec:.5});
+  await press('action');await wait(.4);
+  mark('specialist');await ready(W[5].launch);
+  tween(grade,{line:1},.3);move(FORECAST,.7);say('A boarding pod targets the mothership.');await wait(1.7);
+  say('The Warden will block it.');await wait(1.3);
+  tween(grade,{line:0},.3);move(WIDE,.6);await wait(.3);
+  say('Specialists join from wave 5.');
+  await fight(W[5].launch,{speed:1,to:80});await finish(3,.2);
+  mark('event');
+  await decide(W[5].deal,'A distress signal. Each deal has a price.','Lend a ship. Gain three spins.',{read:1.6,rest:1.4});
 
   // Wave 6. The pilot's warning can be acted on.
-  await reelCut(6,0,{fast:1.8});
-  await press('action');await wait(.3);
   const swap=W[6].swap;
-  hero.set(swap.before,rowNow);
+  await reelCut(6,W[6].rolls.length-1,{fast:2,sec:.5});
+  await press('action');await wait(.4);await ready(swap.before);
   mark('blackout');hero.eval(`sound.speak('jam')`);
-  say('“Blackout incoming. Engineer to slot four.”');await wait(1.4);
+  await introduce('“Blackout incoming. Engineer to slot four.”');
   hero.panel=0;hero.click('manifest');tween(hero,{panel:1},.25);await wait(.5);say('A foundry is a stronger engineer.');await wait(.7);
   hero.click(`panel.querySelector('[data-slot="${swap.from}"]')`);await wait(.4);
   hero.click(`panel.querySelector('[data-slot="${swap.to}"]')`);await wait(.4);
@@ -370,24 +403,29 @@ async function direct(){
   await tween(hero,{panel:0},.22);hero.eval('panel.close()');hero.panel=1;await wait(.25);
   hush();await fight(W[6].launch,{rate:1.6,to:100});
   await during(()=>hero.eval('!!b.order.result'));
-  say('The engineer blocks the jam.');await wait(1);hero.eval('speed=2');
-  tween(hero,{rate:2.4},.3);
-  await until(()=>hero.phase!=='battle');hero.rate=1;await wait(.4);
+  say('The engineer blocks the jam.');await wait(.9);hero.eval('speed=2');
+  await finish(2.4,.2);
 
-  await skim(7,'Glass plates absorb the first hits.');
+  // Wave 7. Credits left on the table.
+  await reelCut(7,W[7].rolls.length-1,{fast:2.2,sec:.5});
+  await press('action');await wait(.1);
+  await fight(W[7].launch,{to:75});
+  say('A Thief steals eight credits.');await wait(1.3);hero.eval('speed=2');
+  await finish(3,.2);
 
   // Wave 8. The hull runs down.
-  await reelCut(8,1,{fast:2.2,sec:.5});
-  await press('action');await wait(.1);say('Raiders grow tougher every wave.');
-  await fight(W[8].launch,{rate:3,to:225,after:2});
-  say('Raiders break through.');tween(hero,{rate:1.5},.3);
-  await until(()=>hero.phase!=='battle');hero.rate=1;await wait(.8);
+  await reelCut(8,W[8].rolls.length-1,{fast:2.2,sec:.5});
+  await press('action');await wait(.1);
+  await fight(W[8].launch,{to:90});
+  say('A Sniper hits the best rear ship.');await wait(1.4);hero.eval('speed=2');
+  tween(hero,{rate:3},.3);await until(()=>hero.tick>=215);
+  say('Raiders break through.');await finish(1.8,.4);
 
   // Wave 9. A jackpot like the opening, with the run at stake.
   const last=W[9].rolls[1];
   mark('final');
-  await cut(9,last.before,' ');
-  say('Last wave. Six hull left.');move(WIDE,.9);await wait(2.3);
+  await cut(9,last.before,' ');move(WIDE,.8);await wait(.35);
+  await introduce('Last wave. Six hull left.');await wait(.2);
   move(REELS,.7);await wait(.6);
   await press('action');spinUp();await settle();hero.rate=1;await wait(.35);
   say('Hold the pair. Spin for a third.');
@@ -403,8 +441,8 @@ async function direct(){
   await during(()=>hero.eval('b.damage')>=6);
   await until(()=>hero.phase!=='battle');
   mark('lost');say('Convoy lost.');
-  await wait(.55);tween(grade,{red:.4},.35);wide(.6);
-  await wait(1.2);
+  await wait(.8);tween(grade,{red:.4},.35);wide(.6);
+  await wait(1.3);
   taping=false;
 
   // Rewind to the roll
@@ -429,16 +467,25 @@ async function direct(){
   close(tugView,1.1);
   await during(()=>hero.eval('b.prevented')>=3);mark('block1');
   await during(()=>hero.eval('b.prevented')>=6);mark('block2');say('Both stopped.');
-  await wait(.7);wide(.7);
-  await until(()=>hero.phase!=='battle');
-  await wait(.9);mark('won');say('Nine waves. Convoy clear.');await wait(1.7);
+  await wait(.6);wide(.7);tween(hero,{rate:2},.3);
+  await until(()=>hero.tick>=395);tween(hero,{rate:1},.2);
+  await during(()=>hero.eval('b.breaches.Boss')>0);
+  mark('rammed');say('The flagship hits. Two hull left.');hero.rate=.45;
+  await until(()=>hero.phase!=='battle');hero.rate=1;
+  mark('won');say('Nine waves. Convoy clear.');
+  await until(()=>hero.eval('resultShown()')>=1);await wait(1.5);
+
+  // The next run
+  mark('outro');tween(hull,{alpha:0},.2);
+  const end=hero;spare=C;
+  say('Four captains. Six challenges.');await blend(C,.35);await wait(1.7);
+  C.click(`panel.querySelector('#swap')`);await wait(1.8);
 
   // Title
   mark('title');say('Music, voice and sound by ElevenLabs   ·   Built with Codex and Claude Code');
-  tween(hull,{alpha:0},.15);
-  hero.eval("news=''");
-  tween(recapFade,{v:0},.5);tween(grade,{black:.3},.7);move(SKY,2.6,out);
-  await wait(.7);tween(title,{alpha:1,rise:0},.55,out);await wait(.9);
+  end.eval("news=''");spare=end;recapFade.v=0;
+  tween(grade,{black:.3},.7);move(SKY,2.6,out);await blend(end,.5);
+  await wait(.2);tween(title,{alpha:1,rise:0},.55,out);await wait(.9);
   await tween(title,{line:1},.4);await wait(2.6);
   hush();tween(title,{alpha:0,line:0},.5);await tween(grade,{black:1},.6);
   mark('end');
@@ -446,7 +493,7 @@ async function direct(){
 const rewind={at:0,index:0};
 
 function paint(){
-  for(const g of [A,B])if(g.on||g.warm){
+  for(const g of games)if(g.on||g.warm){
     place(g.box);g.box.style.opacity=g.alpha;
     g.eval(`panel.style.opacity=${g.panel}`);
     g.veil.textContent=`dialog::backdrop{opacity:${g.panel}}`;
@@ -471,7 +518,7 @@ let finished=false,failed=null;
 function setLive(on){
   if(on===live)return;
   live=on;
-  for(const g of [A,B])g.win.eval(on?
+  for(const g of games)g.win.eval(on?
     `for(const k of ['fillRect','drawImage','stroke','fill','fillText'])delete c[k]`:
     `for(const k of ['fillRect','drawImage','stroke','fill','fillText'])c[k]=()=>{}`);
 }
@@ -482,8 +529,9 @@ async function step(){
     for(const key of Object.keys(t.to))t.target[key]=t.from[key]+(t.to[key]-t.from[key])*t.ease(k);
     if(k===1)tweens.splice(i,1);
   }
-  for(const g of [A,B])g.win.film.fade=recapFade.v*clamp((1.5-cam.s)/.25);
-  A.step();B.step();recordTape();
+  for(const g of games)g.win.film.fade=recapFade.v*clamp((1.5-cam.s)/.25);
+  for(const g of games)g.step();
+  recordTape();
   const fighting=hero.phase==='battle';
   if(fighting!==battles.at(-1)?.[1])battles.push([+now().toFixed(3),fighting]);
   for(let i=waiters.length-1;i>=0;i--)if(waiters[i].at<=frame)waiters.splice(i,1)[0].done();
@@ -493,7 +541,7 @@ async function step(){
 }
 window.prepare=async data=>{
   story=data;
-  await A.load();await B.load();
+  await A.load();await B.load();await C.load('unlock=all');
   const sprite=A.win.eval('hullTexture(6)');
   story.tug=sprite;
   const logo=new Image();logo.src='/logo.png';await logo.decode();title.logo=logo;

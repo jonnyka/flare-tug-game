@@ -81,9 +81,10 @@ voice = voice * 1.2
 # The score was composed in sections at 120 BPM. Each section starts with its scene and repeats whole bars
 # when the scene is longer. Every join sits on the score's half-second beat.
 score = load(sys.argv[1], 2)
-sections = {'open': (None, 7.08), 'jackpot': (7.08, 19.75), 'fork': (19.75, 40.57), 'blackout': (40.57, 57.18),
-            'final': (57.18, 66.12), 'keep': (66.12, 76.4), 'break': (76.43, 79.95), 'send': (None, 87.6),
-            'won': (87.6, 96.7)}
+sections = {'open': (None, 7.08), 'jackpot': (7.08, 19.75), 'ram': (40.57, 57.18), 'fork': (19.75, 40.57),
+            'blackout': (40.57, 57.18), 'final': (57.18, 66.12), 'keep': (66.12, 76.4), 'break': (76.43, 79.95),
+            'send': (None, 87.6), 'outro': (87.6, 96.7)}
+climax = 79.95
 order = list(sections)
 music = np.zeros((total, 2))
 fade = int(.06 * SR)
@@ -108,7 +109,15 @@ for name, following in zip(order, order[1:] + ['end']):
         stop = at['rewind']
     if first is None:
         first = last - (stop - start)
-    beat = beat if beat is not None and name not in ('break', 'send', 'won') else (start - first) % .5
+    if name == 'send':
+        # The climax ends on its last note. A longer scene repeats its closing bars.
+        bars = 2 * max(0, int(np.ceil((climax - first) / 2)))
+        src = first + bars
+        place(start, src, last - src)
+        if bars:
+            place(start + last - src, last - bars, bars)
+        continue
+    beat = beat if beat is not None and name not in ('break', 'send', 'outro') else (start - first) % .5
     src = first + ((start - first - beat + .25) % .5 - .25)
     src = max(0, src)
     while start < stop - .01:
@@ -126,8 +135,10 @@ hz = np.fft.rfftfreq(total, 1 / SR)[:, None]
 muffled = np.fft.irfft(spectrum / np.sqrt(1 + (hz / 900) ** 4), total, axis=0)
 curve = [(0, 0)]
 for t, fighting in line['battles']:
+    # The last win stays loud.
+    if t > at['send'] and not fighting:
+        break
     curve += [(max(curve[-1][0], t - .02), curve[-1][1]), (t + (.25 if fighting else .9), float(fighting))]
-curve += [(at['title'], 0), (at['title'] + .4, 1)]
 opened = ramp(sorted(curve))
 music = muffled * (1 - opened) * .72 + music * opened
 
