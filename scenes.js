@@ -10,8 +10,9 @@ function meet(id){
     if(deal){news=deal.name+'   /   '+deal.cost+' · '+deal.gain.split('. ')[0];update()}
   },eventScene(id));
 }
-function eventScene(id){
-  const el=document.createElement('canvas'),g=el.getContext('2d'),rand=random(id*97+11);
+// A strip of stars with helpers for ships in whole pixels
+function stage(seed){
+  const el=document.createElement('canvas'),g=el.getContext('2d'),rand=random(seed);
   el.className='scene';el.width=400;el.height=56;
   const dot=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),w,h)};
   // Whole pixels only, so sprites stay as sharp as in the cockpit. Hostile ships face left.
@@ -24,6 +25,19 @@ function eventScene(id){
   };
   dot(0,0,400,56,p.space);
   for(let i=0;i<90;i++)dot(rand()*400,rand()*56,1,1,i%5?'#9186dc':p.paper);
+  return {el,rand,dot,hull};
+}
+// Three small ships become one large ship.
+function mergeScene(type){
+  const {el,dot,hull}=stage(type*31+7);
+  for(let i=0;i<3;i++)hull(hullTexture(type),64+i*54,28,1.5);
+  for(let i=0;i<5;i++)dot(212+i*5,28-i*3,5,1+i*6,p.amber);
+  for(let i=0;i<7;i++)dot(236+i*3,16+i*2,3,26-i*4,p.amber);
+  hull(hullTexture(type,true),306,28,3);
+  return el;
+}
+function eventScene(id){
+  const {el,rand,dot,hull}=stage(id*97+11);
   if(id===0){
     // A dead carrier in two halves. The engines are dark and the hull is grey.
     const wreck=document.createElement('canvas'),carrier=hullTexture(4),w=wreck.getContext('2d');

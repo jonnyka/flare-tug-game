@@ -273,7 +273,8 @@ function absorb(run,donor,target){
   return true;
 }
 function armor(ship){return plating[ship.type]+(ship.rank-1)*2}
-function recruit(run,row,index,turn=false){
+// A trace receives one entry per arrival: the fleet before and after, and the ships that merged.
+function recruit(run,row,index,turn=false,trace=[]){
   const divert=turn&&run.escort==null&&prize(row,index).count>=2;
   const {type,count,bonus}=prize(row,index,divert);
   if(divert){
@@ -288,6 +289,7 @@ function recruit(run,row,index,turn=false){
   const upgrades=[];
   for(const id of arrivals){
     let rank=1,xp=0,slot=run.fleet.length;
+    const before=[...run.fleet];
     while(true){
       const peers=run.fleet.filter(s=>s.type===id&&s.rank===rank);
       if(peers.length<2)break;
@@ -299,6 +301,7 @@ function recruit(run,row,index,turn=false){
     const ship={type:id,rank};
     if(xp)ship.xp=xp;
     run.fleet.splice(slot,0,ship);
+    trace.push({ship,before,after:[...run.fleet],peers:before.filter(s=>!run.fleet.includes(s))});
     if(rank>1)upgrades.push(title(ship));
   }
   return {type,count,bonus,upgrades};

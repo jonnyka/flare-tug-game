@@ -38,8 +38,8 @@ function padAction(id){
   const dialog=document.querySelector('dialog[open]');
   if(id===1||id===9){
     if(dialog===menu||dialog===mixer)dialog.close();
-    else if(panel.open&&phase!=='choice')panel.close();
     else if(suspended)leaveLesson();
+    else if(panel.open&&phase!=='choice')panel.close();
     else if(!dialog)menuButton.click();
     return;
   }
@@ -51,7 +51,7 @@ function padAction(id){
   if(id===4||id===5)return moveFocus(0,0,id===4?-1:1);
   if(id>=12&&id<=15)return moveFocus(...[[0,-1],[0,1],[-1,0],[1,0]][id-12]);
   if(dialog)return;
-  if(id===2)radar.click();
+  if(id===2)phase==='pick'?respin():radar.click();
   if(id===3)guard.click();
   if(id===8)fast.click();
 }

@@ -1,5 +1,5 @@
 const menu=document.getElementById('pause');
-const menuButton=button('Pause game',260,0,205,61,()=>pauseGame());
+const menuButton=button('Pause game',0,0,240,61,()=>pauseGame());
 const saves=params.has('seed')?null:runStore({
   getItem:k=>localStorage.getItem(k),
   setItem:(k,v)=>localStorage.setItem(k,v),
@@ -11,11 +11,11 @@ function checkpoint(){
   if(!saves||suspended)return;
   if(phase==='end'){saves.write(null);started=false;return}
   if(!started)return;
-  const stage=phase==='choice'?(b?.done?'equipment':'launch'):phase==='spin'?'pick':phase;
+  const stage=phase==='choice'?(b?.done?'equipment':'ready'):phase==='spin'?'pick':phase;
   if(stage==='battle'&&!b.tick)launchState=structuredClone(run);
   const state=['battle','report','equipment'].includes(stage)?launchState:run;
   if(!state)return;
-  saves.write({phase:stage,run:state,row,held:row.map((_,i)=>!!held[i]),preferred,turn,speed,news});
+  saves.write({phase:stage,run:state,row,held:row.map((_,i)=>phase!=='spin'&&!!held[i]),preferred,turn,speed,news});
 }
 function resumeGame(){
   const data=saves?.load();
@@ -26,7 +26,8 @@ function resumeGame(){
   started=true;
   ({run,row,held,preferred,turn,speed,news,phase}=data);
   used=left()===0;
-  if(phase==='launch')return deploy();
+  // Older saves stop at the upgrade choice before a launch
+  if(phase==='launch')phase='ready';
   if(['battle','report','equipment'].includes(phase)){
     launchState=structuredClone(run);
     b=battle(run);
@@ -47,12 +48,16 @@ function pauseGame(heading='PAUSED'){
     '\nWave '+run.wave+' / '+waveCount+(routeOf(run)==null?'':' · '+routes[routeOf(run)][0])+' · Hull '+run.hull+'/12 · '+run.credits+' CR';
   menu.querySelector('#saveStatus').textContent=saves?saves.status:'Seeded practice. Autosave off.';
   menu.querySelector('#restart').textContent='New run';
+  menu.querySelector('#captain').hidden=!fresh();
+  for(const id of ['#learn','#drill'])menu.querySelector(id).disabled=!canLearn();
   menu.querySelector('#resume').textContent=heading==='BATTLE READY'?'Replay battle':'Resume run';
   sound.hush();menu.showModal();
   menu.querySelector('#resume').focus();
 }
 menu.querySelector('#resume').onclick=()=>menu.close();
 menu.onclose=()=>{previous=performance.now();if(phase==='battle'&&b.tick===0)sound.launch()};
+for(const [id,open] of [['#captain',pickCaptain],['#learn',()=>beginLesson()],['#drill',()=>beginLesson(true)]])
+  menu.querySelector(id).onclick=()=>{menu.close();open()};
 menu.querySelector('#restart').onclick=e=>{
   if(e.target.textContent==='New run'){
     e.target.textContent='Discard run and restart';

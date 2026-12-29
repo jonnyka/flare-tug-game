@@ -14,6 +14,17 @@ To play the opening of the video, open [seed 540](https://jonnyka.github.io/flar
 
 To try every captain, danger level and challenge without winning first, open [the unlock link](https://jonnyka.github.io/flare-tug-game/?unlock=all), skip the tutorial and press C. The link does not change saved progress.
 
+## A round
+
+The red button always holds the next step, and the bar above the reels shows where you are.
+
+1. SPIN the four reels. Hold one to three of them and the button respins the rest.
+2. TAKE the matching ships. Three of the same ship merge into one stronger ship, and the first merge of each type asks for an upgrade that every merged ship of that type gets.
+3. FIGHT once your spins are gone, or earlier with FIGHT NOW.
+4. Collect the REWARD. After some waves you pick equipment, a new ship for the reels or a route.
+
+The radar lists what the next battle brings. A red mark beside a ship has the same icon as the threat on the radar. Escorts start in wave 2.
+
 ## Play locally
 
 Use Node.js 24 and a current desktop browser. No packages, server, accounts or API keys are needed.
@@ -156,21 +167,21 @@ Run `node fleet-sim.js challenges` to see how many different plans win each one.
 
 The game saves decisions in local browser storage. Reopen the same file or URL in the same browser profile. A roll resumes on the same symbols, with your holds and escort choice intact. An interrupted battle replays from launch. Cleared waves restore their results without paying twice. A finished run clears the checkpoint. Practice and seeded links leave the main save alone.
 
-Press P or select the wave number to check save status, resume or start a new run. Starting over requires confirmation. Moving the file, clearing site data or using private browsing can make the save unavailable.
+Press P or select the wave number to check save status, resume, start a new run, or open the tutorial and the escort drill. Starting over requires confirmation. Moving the file, clearing site data or using private browsing can make the save unavailable.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | P or Escape | Pause or resume |
-| Space | Spin, take the selected group or advance |
+| Space | Next step, the same as the red button |
 | Left or right arrow, or click a ship on the reels | Select its group |
 | 1 to 4 | Hold or release a reel |
 | R | Respin unlocked reels or retry the seed after a run |
-| G | Turn one matching ship back or undo before taking. Changing group or respinning clears the preview. One turn order per wave. |
+| G | Send one matching ship back as an escort, or undo before taking. Changing group or respinning clears the preview. One escort order per wave, from wave 2. |
 | M | Swap ships, absorb a ship or set engineer rescue |
 | S | Shop before launch |
-| L | Launch early. Each unused spin earns 2 credits on victory, up to 4 credits. Keep up to two unused spins for the next wave if nothing breaches the hull. Repairs cannot undo a breach. |
+| L | Fight early. Each unused spin earns 2 credits on victory, up to 4 credits. Keep up to two unused spins for the next wave if nothing breaches the hull. Repairs cannot undo a breach. |
 | F | Toggle battle speed |
 | T | Start or skip training |
 | V | Mute or unmute. Select the speaker beside the speed control to adjust music, effects and voice. |
@@ -179,7 +190,7 @@ Press P or select the wave number to check save status, resume or start a new ru
 
 Use Tab and Enter to focus and activate cockpit controls. The arrow keys cycle between ship groups on a settled roll. Space always takes the main action outside dialogs.
 
-For a standard gamepad, use the D-pad or left stick to move focus, A to select, B to go back and Start to pause. X launches, respins or retries. Y toggles escort. The shoulder buttons cycle controls, including sliders. Use left and right to change a focused slider. A browser may require a click or keypress to start audio.
+For a standard gamepad, use the D-pad or left stick to move focus, A to select, B to go back and Start to pause. X respins, fights early or retries. Y toggles escort. The shoulder buttons cycle controls, including sliders. Use left and right to change a focused slider. A browser may require a click or keypress to start audio.
 
 A frigate directly ahead of a boarding target can stop a pod. An engineer can restore a boarded ship by giving up its hull repair. The escort protects the tug from breaches. It cannot stop a boarding pod.
 
@@ -199,7 +210,7 @@ Development began December 17, 2026, before the developer learned of the Starfie
 
 ElevenLabs generated the 32-second instrumental loop, five sound effects and ten cockpit lines. Eleven Music supplied the original instrumental. ElevenLabs Sound Effects supplied reel stops, engine ignition, laser fire, explosions and escort interceptions. Eleven Flash v2.5 with the stock Sarah voice reads the warnings and outcomes. We checked the recorded words locally with Whisper and processed the clips with FFmpeg.
 
-The voice gives tactical information during preparation. For example, on wave 6 the pilot calls for an engineer in slot four while you can still swap ships. The same instruction appears in the forecast. On wave 9 the pilot reminds you to save a spin. Launch interrupts a pending warning. The music opens up in combat and ducks under speech. Web Audio also synthesizes the control tones and jackpot arpeggio.
+The voice gives tactical information during preparation. For example, on wave 6 the pilot calls for an engineer in slot four while you can still swap ships. The same instruction appears on the radar. On wave 9 the pilot reminds you to save a spin. Launch interrupts a pending warning. The music opens up in combat and ducks under speech. Web Audio also synthesizes the control tones and jackpot arpeggio.
 
 To hear the cues, start with a click or keypress. The game remembers your mix on this device when browser storage is available. The speaker panel pauses combat. The builder embeds all 16 clips in the HTML. No ElevenLabs key or connection is needed to play.
 

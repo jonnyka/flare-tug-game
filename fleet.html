@@ -47,6 +47,9 @@ dialog .slots img{grid-row:1/3}
 dialog .slots small,dialog section small{display:block;font-size:1.2cqw;line-height:1.6}
 dialog .slots button[aria-pressed=true] small{color:#18113a}
 dialog .active{color:#62ffad}
+dialog .slots .stat,dialog header .stat{display:inline-block;grid-row:auto;width:1.1cqw;height:1.1cqw;image-rendering:pixelated;margin-right:.25cqw;vertical-align:-.1cqw}
+dialog .pair{color:#ffbf45}
+dialog button[aria-pressed=true] .pair{color:#18113a}
 dialog section{margin:1cqw 0}
 dialog footer{gap:1cqw}
 dialog header h2{margin:0}
@@ -105,7 +108,7 @@ main>button:focus-visible{outline-color:#fff9a6;box-shadow:inset 0 0 0 6px #1019
   #roster .slots b{font-size:1.45cqw}
 }
 </style>
-<main><canvas width="1672" height="941" aria-label="Flare Tug. Left and right select a group. P pauses the game. V mutes audio. T starts or skips training. E opens the escort drill and C picks a captain on wave 1. G turns a matching ship back. M manages the fleet. Space spins and recruits. L launches and S opens the shop. Hold with 1 to 4, respin with R, toggle speed with F."></canvas>
+<main><canvas width="1672" height="941" aria-label="Flare Tug. Left and right select a group. P pauses the game. V mutes audio. T starts or skips training. E opens the escort drill and C picks a captain on wave 1. G sends a matching ship as an escort from wave 2. M manages the fleet. Space takes the next step. L fights early and S opens the shop. Hold with 1 to 4, respin with R, toggle speed with F."></canvas>
 <output aria-live="polite"></output><dialog aria-label="Fleet upgrades"></dialog>
 <dialog id="mixer" aria-labelledby="audioTitle">
 <header><h2 id="audioTitle">AUDIO</h2><button id="mute">Mute [V]</button></header>
@@ -118,9 +121,10 @@ main>button:focus-visible{outline-color:#fff9a6;box-shadow:inset 0 0 0 6px #1019
 <h2 id="pauseTitle">PAUSED</h2>
 <p id="summary"></p>
 <p><small id="saveStatus"></small></p>
-<p>Space&nbsp;spin/take · ←&nbsp;→&nbsp;select · 1–4&nbsp;hold · R&nbsp;respin · G&nbsp;turn&nbsp;back</p>
-<p><small>D-pad move · A select · B back · X launch/respin · Y turn back</small></p>
-<p>Fleet [M] &nbsp; Shop [S] &nbsp; Launch [L] &nbsp; Speed [F] &nbsp; Mute [V]</p>
+<p>Space&nbsp;next&nbsp;step · ←&nbsp;→&nbsp;select · 1–4&nbsp;hold · R&nbsp;respin · G&nbsp;send&nbsp;escort · L&nbsp;fight&nbsp;now</p>
+<p>M&nbsp;fleet · S&nbsp;shop · F&nbsp;speed · V&nbsp;mute</p>
+<p><small>D-pad move · A select · B back · X respin/fight now · Y send escort</small></p>
+<p><button id="captain">Captain</button> <button id="learn">Tutorial</button> <button id="drill">Escort drill</button></p>
 <footer><button id="resume">Resume run</button><button id="restart">New run</button></footer>
 </dialog></main>
 <script>/* game */</script>

@@ -5,7 +5,6 @@ const career=saves&&careerStore({
 },params.get('unlock')==='all');
 let award='';
 const fresh=()=>!!career&&!suspended&&phase==='ready'&&run.wave===1&&!run.draws&&!run.stock.length;
-const captainButton=button('Captain',16,128,232,92,pickCaptain);
 function assign(next){
   run=next;row=[0,1,2,starOf(run)];
 }
@@ -92,12 +91,4 @@ function pickCaptain(){
   if(run.challenge===null)listCaptains();else listChallenges();
   panel.showModal();
   focus('#begin');
-}
-function paintCaptain(){
-  if(captainButton.disabled)return;
-  box(16,128,232,92,p.ice);
-  box(20,132,224,84,p.shade);
-  text(run.challenge===null?'CAPTAIN [C]':'CHALLENGE [C]',132,158,22,p.ice);
-  text(law(run).name||captains[run.captain].name,132,184,21,p.paper);
-  text('Danger '+run.danger,132,209,21,p.amber);
 }

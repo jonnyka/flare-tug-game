@@ -17,12 +17,15 @@ async function check(browser){
  assert.ok(await page.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1));
  await key('Escape');await key('s');await page.locator('dialog[open]').waitFor();await key('Escape');
  assert.equal(await page.locator('dialog[open]').count(),0);
- await key('Space');await page.getByRole('button',{name:'Recruit',exact:true}).waitFor();await key('1');
+ await key('Space');await page.getByRole('button',{name:'Take',exact:true}).waitFor();await key('1');
  const snapshot=()=>page.evaluate(()=>JSON.stringify([run,row,!!held[0]]));
  const before=await snapshot();await page.reload();await page.getByRole('button',{name:'Resume run'}).click();assert.equal(await snapshot(),before);
- await page.goto(url+'?seed=2');await key('Space');await page.getByRole('button',{name:'Recruit',exact:true}).waitFor();
+ await page.goto(url+'?seed=2');await key('Space');await page.getByRole('button',{name:'Take',exact:true}).waitFor();
  await key('ArrowRight');assert.equal(await page.evaluate(()=>selection().type),1);
  await key('ArrowLeft');assert.equal(await page.evaluate(()=>selection().type),3);
+ // Escorts start in wave 2.
+ assert.ok(!await page.evaluate(()=>canTurn()));
+ await page.evaluate(()=>{run.wave=2;update()});
  await key('g');await key('Space');assert.ok(await page.evaluate(()=>run.escortCarrier));
  await page.goto(url);await page.getByRole('button',{name:'Resume run'}).click();assert.equal(await snapshot(),before);
  assert.deepEqual(errors,[]);
@@ -62,9 +65,9 @@ async function challengeCheck(browser){
  await named('Skip').click();
  assert.deepEqual(await page.evaluate(()=>[run.fleet.length,phase,news]),[before,'ready','No pair']);
  await key('Space');await page.waitForFunction(()=>phase==='pick');
- await page.evaluate(()=>{row=[3,3,1,2];preferred=null;update()});
- assert.match(await page.locator('output').textContent(),/Turn back \[G\] 1 Engineer · block 1 breach/);
- await key('g');await named('Recruit').click();
+ await page.evaluate(()=>{run.wave=2;row=[3,3,1,2];preferred=null;update()});
+ assert.match(await page.locator('output').textContent(),/Send escort \[G\] 1 Engineer · block 1 breach/);
+ await key('g');await named('Take').click();
  assert.deepEqual(await page.evaluate(()=>[run.fleet.length,run.escort,news]),[before+1,3,'+1 Engineer']);
  await page.reload();await page.getByRole('button',{name:'Resume run'}).click();
  assert.deepEqual(await state(),rules[0]);
@@ -111,8 +114,8 @@ async function captainCheck(browser){
  assert.deepEqual(await state(),[1,1,'003']);
  await page.getByRole('button',{name:'Start',exact:true}).click();
  // The first spin commits to the captain, and a reload keeps it.
- await key('Space');await page.getByRole('button',{name:'Recruit',exact:true}).waitFor();
- assert.ok(await page.getByRole('button',{name:'Captain',exact:true}).isHidden());
+ await key('Space');await page.getByRole('button',{name:'Take',exact:true}).waitFor();
+ assert.ok(!await page.evaluate(()=>fresh()));
  await page.reload();await page.getByRole('button',{name:'Resume run'}).click();
  assert.deepEqual((await state()).slice(0,2),[1,1]);
  await key('p');await key('Tab');await key('Enter');
@@ -128,7 +131,7 @@ async function captainCheck(browser){
  assert.equal(await page.evaluate(()=>run.hull),8);
  assert.equal(await saved(),before);
  await page.goto(url+'?seed=2');
- assert.ok(await page.evaluate(()=>captainButton.hidden&&run.captain===0&&run.danger===1));
+ assert.ok(await page.evaluate(()=>!fresh()&&run.captain===0&&run.danger===1));
  assert.deepEqual(errors,[]);
 }
 async function eventCheck(browser){
@@ -192,7 +195,7 @@ async function designCheck(browser){
   for(const wave of [3,6])for(let seed=1;seed<40;seed++)for(const fleet of [[0,0,0,7],[0,0,0,3],[2,0,0,7],[7,0,2,3],[0,1],[3,7,0],[7],[4,4,3,3],[0,0,0,1],[0,0,1,1,0,0,7],[7,0,0,1],[0,3,4,1],[2,7,0,1],[0,3,0,4],[0,0,1,1,0,0,7,7],[3,3,3,3,3,7],[2,3,7,0,3,3]]){
    const r=Object.assign(start(seed),{wave,perks:seed%2?[]:[11],routes:[seed%3,seed%3],hull:12,branches:{7:seed%2}});
    r.fleet=fleet.map((type,i)=>({type,rank:1+(seed+i)%2}));
-   run=r;let f=battle(r),[safe,,,hint]=orderInfo(f.order,r.fleet,f.pod);
+   run=r;let f=battle(r),[safe,,hint]=orderInfo(f.order,r.fleet,f.pod);
    const at=/Swap slots (\d+) and 4/.exec(hint)?.[1]-1;
    // Following the hint has to stop the jam.
    if(at>=0){swapShips(r,at,3);f=battle(r);safe=true;swaps++}
@@ -223,6 +226,76 @@ async function designCheck(browser){
   return Object.keys(seen).length===8?missed:[JSON.stringify(seen)];
  });
  assert.deepEqual(missed,[]);
+ assert.deepEqual(errors,[]);
+}
+// The first round with animations on: the red button leads, three ships merge, and the upgrade choice follows at once.
+async function roundCheck(browser){
+ const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'no-preference'});
+ const errors=[];page.on('pageerror',err=>errors.push(String(err)));
+ await page.clock.install();
+ await page.goto(url+'?seed=540');await page.clock.runFor(300);
+ const red=()=>page.evaluate(()=>action.ariaLabel),fleet=()=>page.evaluate(()=>run.fleet.map(s=>s.type+'/'+s.rank).join(' '));
+ const press=async()=>{await page.locator('button[aria-label="'+await red()+'"]').click();await page.clock.runFor(50)};
+ assert.equal(await red(),'Spin');await press();await page.clock.runFor(1200);
+ assert.equal(await red(),'Take');
+ // The picture shows the merge before the choice is made and changes nothing.
+ const before=await fleet();
+ assert.deepEqual(await page.evaluate(()=>[offer.count,offer.merges.map(title)]),[2,['Interceptor']]);
+ assert.equal(await fleet(),before);
+ await page.keyboard.press('2');assert.equal(await red(),'Respin');
+ await page.keyboard.press('2');assert.equal(await red(),'Take');
+ await press();
+ assert.ok(await page.evaluate(()=>!!joining()&&!panel.open));
+ await page.clock.runFor(2500);
+ assert.equal(await page.evaluate(()=>panel.ariaLabel),'PICK 1 UPGRADE FOR ALL YOUR INTERCEPTORS');
+ assert.ok(await page.evaluate(()=>panel.scrollHeight<=panel.clientHeight+1&&panel.scrollWidth<=panel.clientWidth+1));
+ await page.locator('dialog[open] .option').first().click();await page.clock.runFor(50);
+ // The choice does not start the battle, so the last spin is still there.
+ assert.deepEqual(await page.evaluate(()=>[phase,run.spins,run.branches[0]]),['ready',1,0]);
+ assert.equal(await red(),'Spin');await press();await page.clock.runFor(1200);await press();await page.clock.runFor(6000);
+ while(await page.evaluate(()=>panel.open)){await page.locator('dialog[open] .option').first().click();await page.clock.runFor(100)}
+ assert.equal(await red(),'Fight');await press();
+ assert.equal(await page.evaluate(()=>phase),'battle');
+ assert.deepEqual(errors,[]);
+}
+// A reload during the upgrade choice asks again and keeps the spins.
+async function promotionCheck(browser){
+ const page=await browser.newPage({viewport:{width:800,height:450},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',err=>errors.push(String(err)));
+ page.setDefaultTimeout(30000);
+ await page.goto(url);await page.getByRole('button',{name:'Skip tutorial'}).click();
+ await page.evaluate(()=>{started=true;run.fleet=[{type:2,rank:2},{type:0,rank:1}];update()});
+ const asked=()=>page.waitForFunction(()=>panel.open&&panel.ariaLabel.includes('DREADNOUGHTS'));
+ await asked();const spins=await page.evaluate(()=>run.spins);
+ await page.reload();await page.getByRole('button',{name:'Resume run'}).click();await asked();
+ await page.locator('dialog[open] .option').first().click();
+ assert.deepEqual(await page.evaluate(()=>[phase,run.spins,run.branches[2]]),['ready',spins,0]);
+ // The first step of a run is a spin. Later an early fight survives a reload.
+ await page.evaluate(()=>{started=false;b=null;assign(start(5));ready()});
+ await page.keyboard.press('l');assert.deepEqual(await page.evaluate(()=>[phase,run.spins,radar.disabled]),['ready',2,true]);
+ await page.evaluate(()=>{run.draws=1;update()});
+ await page.keyboard.press('l');assert.equal(await page.evaluate(()=>phase),'battle');
+ await page.reload();await page.getByRole('button',{name:'Replay battle'}).click();assert.equal(await page.evaluate(()=>run.seed),5);
+ // Holds end with the respin, also when the page reloads while the reels turn.
+ await page.evaluate(()=>{b=null;assign(start(5));run.perks=[3];ready();spin()});await page.waitForFunction(()=>phase==='pick');
+ await page.evaluate(()=>{held=[true];spin(true)});
+ await page.reload();await page.getByRole('button',{name:'Resume run'}).click();
+ assert.deepEqual(await page.evaluate(()=>[action.ariaLabel,held.some(Boolean)]),['Take',false]);
+ await page.evaluate(()=>{assign(start(5));ready()});
+ // The tutorial roll cannot be respun before both fighters are held.
+ await page.keyboard.press('t');await page.keyboard.press('Space');await page.waitForFunction(()=>phase==='pick');
+ await page.keyboard.press('r');assert.deepEqual(await page.evaluate(()=>[phase,run.rerolls]),['pick',0]);
+ await page.keyboard.press('Escape');
+ await page.keyboard.press('e');assert.ok(await page.evaluate(()=>!!drill));await page.keyboard.press('Escape');
+ // Two quick presses after a merge still ask for the upgrade.
+ assert.ok(await page.evaluate(()=>{run.fleet=[{type:1,rank:2}];run.spins=2;update();advance();advance();return panel.open&&run.spins===2}));
+ await page.locator('dialog[open] .option').first().click();await page.evaluate(()=>{assign(start(5));ready()});
+ // The pause menu opens the tutorial, the drill and the captains.
+ for(const [id,opened] of [['#learn',()=>suspended&&!drill],['#drill',()=>!!drill],['#captain',()=>!!document.querySelector('#captains')&&panel.open]]){
+  await page.keyboard.press('p');await page.locator(id).click();
+  assert.ok(await page.evaluate(opened),id);
+  await page.keyboard.press('Escape');
+ }
  assert.deepEqual(errors,[]);
 }
 async function effectCheck(browser){
@@ -284,12 +357,12 @@ async function campaign(browser,input){
    await page.clock.runFor(4000);
    assert.equal(await page.evaluate(()=>b.shots.length+b.tracers.length+b.mines.length+b.fx.length),0);
   }
-  if(input==='pad'&&p==='ready'&&name!=='Spin'&&name!=='Launch'){console.log(p,wave,name);break}
+  if(input==='pad'&&p==='ready'&&name!=='Spin'&&name!=='Fight'){console.log(p,wave,name);break}
   if(p==='pick'&&await page.evaluate(()=>stalkers(run)>0&&canTurn()&&!turn)){
    if(input==='pad')await tap(3);
    else if(input==='keyboard')await page.keyboard.press('g');
    else{
-    const box=await page.getByRole('button',{name:'Turn back',exact:true}).boundingBox();
+    const box=await page.getByRole('button',{name:'Send escort',exact:true}).boundingBox();
     await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
    }
    await page.clock.runFor(50);
@@ -298,7 +371,7 @@ async function campaign(browser,input){
   if(input==='pad')await tap(0);
   else if(input==='keyboard')await page.keyboard.press(p==='choice'?'Enter':'Space');
   else{
-   const target=p==='choice'?page.locator('dialog[open] .option:enabled').first():page.getByRole('button',{name:p==='pick'?'Recruit':p==='report'?'Next':await page.evaluate(()=>action.ariaLabel),exact:true});
+   const target=p==='choice'?page.locator('dialog[open] .option:enabled').first():page.getByRole('button',{name:p==='pick'?'Take':p==='report'?'Next':await page.evaluate(()=>action.ariaLabel),exact:true});
    const box=await target.boundingBox();
    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
   }
@@ -339,6 +412,8 @@ function silence(browser){
      ['events, costs and reloads',eventCheck],
      ['designs, reels and reloads',designCheck],
      ['introduction, result and skips',effectCheck],
+     ['first round, merge and upgrade',roundCheck],
+     ['upgrade choice, reload and menu',promotionCheck],
      ['nine waves by '+{chromium:'pad',firefox:'keyboard',webkit:'pointer'}[engine],browser=>campaign(browser,{chromium:'pad',firefox:'keyboard',webkit:'pointer'}[engine])]
    ].filter(([name])=>name.includes(process.argv[3]||''));
    const next=async()=>{
