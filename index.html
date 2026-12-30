@@ -250,6 +250,12 @@ const sound=(()=>{
       osc.connect(amp).connect(bus.effects);osc.start(t);osc.stop(t+length+.005);
     });
   }
+  // Every merge in a TAKE sounds higher than the one before it. After six the pitch stays.
+  const climb=[0,2,4,7,9,12];
+  function merge(before,count){
+    const steps=Array.from({length:count},(_,i)=>2**(climb[Math.min(before+i,climb.length-1)]/12));
+    notes(steps.flatMap(up=>[587,880,1175].map(hz=>hz*up)),.06,.2);
+  }
   function roll(held,fast){
     notes([147,220],.04,.09);
     if(!loading)return;
@@ -293,7 +299,7 @@ const sound=(()=>{
     if(document.hidden)ctx.suspend().catch(()=>{});
     else unlock();
   });
-  return {levels,set,forecast,launch,roll,notes,combatFrame,jump,alarm,rupture,hush,finish,reset,speak};
+  return {levels,set,forecast,launch,roll,notes,merge,combatFrame,jump,alarm,rupture,hush,finish,reset,speak};
 })();
 
 const look={
@@ -2333,7 +2339,11 @@ function drawJoin(join){
     ship(made.type,x,y,6);
     return;
   }
-  if(joins.rung<join.i){joins.rung=join.i;sound.notes([587,880,1175],.06,.2)}
+  if(joins.rung<join.i){
+    joins.rung=join.i;
+    // A ship of rank 3 has merged twice.
+    sound.merge(joins.list.slice(0,join.i).reduce((n,{ship})=>n+ship.rank-1,0),made.rank-1);
+  }
   const grow=(fuse-.4)/.6;
   ship(made.type,goal.x,goal.y,5+made.rank+Math.round(3*(1-ease(grow*2))),false,true);
   ring(goal.x,goal.y,50+130*ease(grow),38+96*ease(grow),p.amber,grow);
