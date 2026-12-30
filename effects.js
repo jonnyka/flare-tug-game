@@ -110,13 +110,13 @@ function explosion(f){
       return;
     }
     const age=f.age-BLAST,life=f.life-BLAST;
-    shatter(f,age,life,5,4,3,170);
+    shatter(f,age,life,6,4,3,190);
     blast(f.x,f.y,age,life*.8,150,54,f.color,seed);
     blast(f.x,f.y,age-4,life-4,215,16,p.purple,seed+400);
     return;
   }
   if(f.size===2){
-    if(f.body!==undefined)shatter(f,f.age,f.life,3,3,2,62);
+    if(f.body!==undefined)shatter(f,f.age,f.life,4,3,2,76);
     return blast(f.x,f.y,f.age,f.life,60,15,f.color,seed);
   }
   blast(f.x,f.y,f.age,f.life,f.size?42:20,f.size?14:7,f.color,seed);
@@ -125,13 +125,13 @@ function explosion(f){
 // Stars stretch into streaks while the convoy travels. Each star ends where it began.
 function heavens(now){
   const t=Math.max(0,Math.min(1,jumping())),rush=reduced?0:wave01(t);
-  box(0,60,1672,480,p.space);
+  box(0,60,1672,580,p.space);
   c.globalAlpha=1-Math.min(1,rush*1.25);
-  c.drawImage(sky,t<.5?-Math.round(420*(2*t)**2)*(rush?1:0):Math.round(420*(2-2*t)**2)*(rush?1:0),60,1672,480);
+  c.drawImage(sky,t<.5?-Math.round(420*(2*t)**2)*(rush?1:0):Math.round(420*(2-2*t)**2)*(rush?1:0),60,1672,580);
   c.globalAlpha=1;
   const travel=reduced?0:1672*(t*t*(3-2*t));
   for(let i=0;i<80;i++){
-    const x=1672-((i*127+(reduced?0:now)*.03+travel*(1+i%3))%1672),y=66+i*79%400;
+    const x=1672-((i*127+(reduced?0:now)*.03+travel*(1+i%3))%1672),y=66+i*79%500;
     box(x,y,3,3,p.paper);
     if(rush)box(x+3,y,Math.round(rush*(120+i%3*110)),3,[p.purple,'#4b4680',p.ice][i%3]);
   }
@@ -145,9 +145,9 @@ function heading(){
   if(clock>=jumpAt+JUMP||b)return;
   const x=1020+Math.round((1-ease(jumping()*3))*900);
   const chosen=run.wave===4||run.wave===7;
-  box(x-250,190,500,chosen?156:104,p.space);
-  text('WAVE '+run.wave,x,265,76,p.ice);
-  if(chosen)text(routes[routeOf(run)][0],x,322,34,p.amber);
+  box(x-250,235,500,chosen?156:104,p.space);
+  text('WAVE '+run.wave,x,310,76,p.ice);
+  if(chosen)text(routes[routeOf(run)][0],x,367,34,p.amber);
 }
 
 const threats={
@@ -160,15 +160,15 @@ function introduce(now){
   if(!alarmed){alarmed=true;sound.alarm()}
   const ms=clock-introAt,view=battle(run),{name}=view.order,boss=view.enemies[0];
   const [note]=forecastNotes(view),leave=reduced?0:ease((ms-INTRO+380)/380),shown=reduced?1:Math.min(1,ms/220)*(1-leave);
-  c.globalAlpha=.94*shown;box(0,62,1672,414,p.space);c.globalAlpha=1;
+  c.globalAlpha=.94*shown;box(0,62,1672,STEPS-62,p.space);c.globalAlpha=1;
   const span=Math.round(1672*(reduced?1:ease(ms/420))*(1-leave));
-  for(const y of [62,464]){
+  for(const y of [62,STEPS-12]){
     box(0,y,span,12,p.shade);
     for(let x=0;x<span-20;x+=48)box(x,y+3,24,6,p.amber);
   }
   const lunge=name==='Ram'&&!reduced?wave01((ms-1000)/620)*130:0;
   const zoom=3-2*leave,far=reduced?0:(1-ease(ms/650))*800;
-  const x=1230+far-lunge+(boss.x-1230)*leave,y=268+(boss.y-268)*leave;
+  const x=1230+far-lunge+(boss.x-1230)*leave,y=MIDDLE+(rise(boss.y)-MIDDLE)*leave;
   if(name==='Ram')for(let i=0;i<16;i++){
     const length=(60+chance(i)*150)*(1+lunge/60)*(1-leave),dy=(i-7.5)*17;
     box(grid(x+190+chance(i+40)*110),grid(y+dy),length,3,i%3?p.amber:p.danger);
@@ -187,9 +187,9 @@ function introduce(now){
   }
   if(leave)return;
   const slide=reduced?0:(1-ease((ms-250)/380))*-760,at=470+Math.round(slide);
-  text(name.toUpperCase(),at,240,104,p.danger);
-  text(threats[name],at,304,27,p.paper);
-  text(note.hint,at,352,27,note.safe?p.mint:p.amber);
+  text(name.toUpperCase(),at,294,104,p.danger);
+  text(threats[name],at,358,27,p.paper);
+  text(note.hint,at,406,27,note.safe?p.mint:p.amber);
 }
 // The Warden's shield ahead of the front row, and the beam from each Snare to the enemy it holds.
 function drawDesigns(){
@@ -198,17 +198,18 @@ function drawDesigns(){
     for(let y=126;y<430;y+=9){
       const curve=30-30*((y-277)/152)**2;
       if(!struck&&(y/9+(reduced?0:Math.floor(b.tick/5)))%4<1)continue;
-      box(grid(652+curve),grid(y),struck?9:6,6,struck?p.paper:colors[7]);
+      box(grid(660+curve),grid(rise(y)),struck?9:6,8,struck?p.paper:colors[7]);
     }
   }
-  for(const {ship:from,enemy} of b.held)if(enemy.hp>0&&from.armor){
+  for(const held of b.held)if(held.enemy.hp>0&&held.ship.armor){
+    const from=lift(held.ship),enemy=lift(held.enemy);
     const dx=enemy.x-from.x-58,dy=enemy.y-from.y,n=Math.max(2,Math.floor(Math.hypot(dx,dy)/15)),step=reduced?0:b.tick%6/6;
     for(let i=0;i<n;i++){
       const t=(i+1-step)/n;
       box(grid(from.x+58+dx*t),grid(from.y+dy*t),i%3?3:6,3,i%3?colors[8]:p.paper);
     }
     for(const sx of [-1,1])for(const sy of [-1,1]){
-      const x=enemy.x+sx*48,y=enemy.y+sy*30;
+      const x=enemy.x+sx*56,y=enemy.y+sy*36;
       box(grid(sx<0?x:x-12),grid(y),15,3,colors[8]);box(grid(x),grid(sy<0?y:y-9),3,12,colors[8]);
     }
   }
@@ -218,14 +219,14 @@ function drawSpecialist(enemies){
   const e=enemies.find(e=>e.special!==undefined&&e.hp>0);
   if(!e)return;
   const {safe}=threat(run,b?b.units:battle(run).units,e.special),on=e.special<2&&!safe;
-  text(specialists[e.special].toUpperCase()+(b?.stolen&&e.special===3?' · '+b.stolen+' CR':''),e.x-(b?0:12),e.y+48,18,e.special<2&&safe?p.mint:p.amber);
+  text(specialists[e.special].toUpperCase()+(b?.stolen&&e.special===3?' · '+b.stolen+' CR':''),e.x-(b?0:12),e.y+56,18,e.special<2&&safe?p.mint:p.amber);
   if(!on)return;
   if(e.special===1)for(const o of enemies)if(o!==e&&o.hp>0&&!o.stalker){
     c.strokeStyle='#ff6fae';c.lineWidth=3;c.setLineDash([12,9]);c.lineDashOffset=reduced||!b?0:b.tick%21;
-    c.beginPath();c.ellipse(o.x,o.y,50,35,0,0,Math.PI*2);c.stroke();c.setLineDash([]);
+    c.beginPath();c.ellipse(o.x,o.y,60,42,0,0,Math.PI*2);c.stroke();c.setLineDash([]);
   }
   if(e.special===0&&b)for(const s of b.shots)if(s.type===4&&s.age>4&&(s.age+Math.round(s.offset))%7<2){
-    const x=grid(s.x+s.offset*.45),y=grid(s.y);
+    const x=grid(s.x+s.offset*.45),y=grid(rise(s.y));
     box(x-9,y-3,18,6,p.amber);box(x-3,y-9,6,18,p.amber);box(x-3,y-3,6,6,p.paper);
   }
 }

@@ -282,11 +282,76 @@ async function promotionCheck(browser){
  await page.reload();await page.getByRole('button',{name:'Resume run'}).click();
  assert.deepEqual(await page.evaluate(()=>[action.ariaLabel,held.some(Boolean)]),['Take',false]);
  await page.evaluate(()=>{assign(start(5));ready()});
- // The tutorial roll cannot be respun before both fighters are held.
- await page.keyboard.press('t');await page.keyboard.press('Space');await page.waitForFunction(()=>phase==='pick');
+ // The tutorial plays one whole wave. Each step has one marked control, and Space or a click works it.
+ await page.keyboard.press('t');
+ const step=async(name,message,bright=/Hold|Respin|Take/.test(name)?5:1)=>{
+  // Browsers report a closed dialog a moment later, so the next step can take a moment to appear.
+  await page.waitForFunction(name=>!joining()&&!arriving()&&!panel.open&&main.querySelector('button.target:enabled')?.ariaLabel===name,name);
+  const marked=page.locator('main>button.target:enabled');
+  assert.equal(await marked.count(),1);assert.equal(await marked.getAttribute('aria-label'),name);
+  assert.match(await page.evaluate(()=>lessonStep()[1]),message);
+  // Only the marked control keeps its full brightness.
+  await page.waitForFunction(()=>dim===dimmest);
+  assert.deepEqual(await page.evaluate(()=>[lit[0].ariaLabel,lit.length]),[name,bright]);
+ };
+ await step('Spin',/2 spins/);await page.keyboard.press('Space');await page.waitForFunction(()=>phase==='pick');
+ await step('Hold Fighter 3',/keeps a ship/);
  await page.keyboard.press('r');assert.deepEqual(await page.evaluate(()=>[phase,run.rerolls]),['pick',0]);
- await page.keyboard.press('Escape');
+ await page.keyboard.press('Space');await step('Hold Fighter 4',/too/);await page.keyboard.press('Space');
+ await step('Respin',/Once per spin/);await page.keyboard.press('Space');await page.waitForFunction(()=>phase==='pick');
+ await step('Take',/1 kind of ship/);await page.keyboard.press('Space');
+ await page.getByText('PICK 1 UPGRADE FOR ALL YOUR INTERCEPTORS').waitFor();await page.locator('dialog[open] .option').first().click();
+ // The second spin only asks for a kind. HOLD, RESPIN and TAKE do nothing before the choice.
+ await step('Spin',/merged/);await page.keyboard.press('Space');await page.waitForFunction(()=>phase==='pick');
+ const enabled=()=>page.evaluate(()=>[action,radar,manifest,shop,fast,guard,...locks,...picks].filter(el=>!el.disabled).map(el=>el.ariaLabel));
+ await page.waitForFunction(()=>dim===dimmest);
+ const kinds=['Choose Engineer 1','Choose Engineer 2','Choose Frigate 3','Choose Bomber 4'];
+ assert.deepEqual(await enabled(),kinds);
+ assert.deepEqual(await page.evaluate(()=>[lessonStep()[1],offer,lit.length,main.querySelectorAll('button.target').length]),['You can skip HOLD. Click the ship you want.',null,4,4]);
+ for(const key of ['1','r','g'])await page.keyboard.press(key);
+ assert.deepEqual(await page.evaluate(()=>[phase,held.some(Boolean),run.rerolls,preferred]),['pick',false,0,null]);
+ await page.getByRole('button',{name:'Choose Frigate 3'}).focus();await page.keyboard.press('Space');
+ await step('Take',/^TAKE the Frigate\./);assert.deepEqual(await enabled(),['Take',...kinds]);
+ await page.keyboard.press('1');await page.keyboard.press('r');assert.deepEqual(await page.evaluate(()=>[held.some(Boolean),run.rerolls]),[false,0]);
+ await page.getByRole('button',{name:'Choose Engineer 1'}).click();await step('Take',/^TAKE the 2 Engineers\./);await page.keyboard.press('Space');
+ await step('Fleet',/RESERVE/);await page.keyboard.press('Space');await page.locator('.reserves').getByText('Engineer').waitFor();await page.keyboard.press('Escape');
+ await step('Fight',/FIGHT/);await page.keyboard.press('Space');await page.waitForFunction(()=>phase==='report'&&resultShown()>=1);
+ await step('Next',/credits/);await page.keyboard.press('Space');
+ await page.getByText('ADD 1 SHIP TO THE REELS').waitFor();await page.locator('dialog[open] .option').first().click();
+ await step('Shop',/SHOP/);await page.keyboard.press('Space');await page.getByRole('button',{name:'Return'}).click();
+ await page.getByText('THAT WAS 1 WAVE').waitFor();
+ await page.evaluate(()=>{window.summaryClosed=new Promise(done=>panel.addEventListener('close',done,{once:true}))});
+ await page.locator('dialog[open] button').first().click();await page.evaluate(()=>summaryClosed.then(()=>1));
+ assert.deepEqual(await page.evaluate(()=>[!!suspended,phase,run.seed,run.wave,run.spins]),[false,'ready',5,1,2]);
+ // T leaves at any step, also from a dialog.
+ await page.keyboard.press('t');await page.evaluate(()=>{toured=false;run.spins=0;run.fleet=Array.from({length:7},(_,i)=>({type:i%5,rank:1}));update()});await page.keyboard.press('Space');
+ assert.ok(await page.evaluate(()=>panel.open));await page.keyboard.press('t');assert.deepEqual(await page.evaluate(()=>[!!suspended,panel.open,run.seed]),[false,false,5]);
  await page.keyboard.press('e');assert.ok(await page.evaluate(()=>!!drill));await page.keyboard.press('Escape');
+ // A full fleet sends a bonus carrier to the reserve, and the screen says so before and after.
+ await page.evaluate(()=>{assign(start(5));run.wave=2;run.fleet=[0,2,1,3,7,8].map(type=>({type,rank:1}));ready();row=[3,3,3,0];held=[];preferred=null;phase='pick';update()});
+ assert.deepEqual(await page.evaluate(()=>[offer.benched,reserve.disabled]),['2 ships',true]);
+ await page.evaluate(()=>{run.branches[3]=0});await page.keyboard.press('Space');
+ assert.deepEqual(await page.evaluate(()=>[run.fleet.slice(6).map(title),reserve.disabled,/2 ships in reserve/.test(news)]),[['Engineer','Carrier'],false,true]);
+ await page.getByRole('button',{name:'Reserve',exact:true}).click();
+ await page.locator('.reserves').getByText('Carrier').waitFor();await page.keyboard.press('Escape');
+ // A stalker always shows its counter, and the button lights up as soon as a pair can stop it.
+ const counter=()=>page.evaluate(()=>[...(escortNote()||[]).slice(0,2),guard.disabled,guard.classList.contains('urge')]);
+ await page.evaluate(()=>{assign(start(5));run.wave=4;run.fleet=[0,2].map(type=>({type,rank:1}));ready()});
+ assert.deepEqual(await counter(),['SEND ESCORT','Spin 2 of a kind',true,false]);
+ await page.evaluate(()=>{run.spins=1;row=[0,1,2,3];held=[];preferred=null;phase='pick';update()});
+ assert.deepEqual(await counter(),['SEND ESCORT','Needs 2 of a kind',true,false]);
+ await page.evaluate(()=>{run.spins=0;used=true;update()});
+ assert.deepEqual(await counter(),['NO ESCORT',await page.evaluate(()=>offers(run)[3].available)?'Buy a spin in SHOP':'No spins left',true,false]);
+ await page.evaluate(()=>{row=[0,0,2,3];preferred=2;update()});
+ assert.deepEqual(await counter(),['SEND ESCORT','Pick the pair first',true,false]);
+ await page.evaluate(()=>{preferred=null;update()});
+ assert.deepEqual(await counter(),['SEND ESCORT','Stops the stalker',false,true]);
+ await page.getByRole('button',{name:'Send escort',exact:true}).click();
+ assert.deepEqual(await counter(),['UNDO ESCORT','Stops the stalker',false,false]);
+ await page.keyboard.press('Space');assert.deepEqual(await counter(),[true,false]);
+ await page.evaluate(()=>{assign(start(5));run.wave=4;run.spins=0;run.credits=0;ready()});
+ assert.deepEqual(await counter(),['NO ESCORT','No spins left',true,false]);
+ await page.evaluate(()=>{assign(start(5));ready()});
  // Two quick presses after a merge still ask for the upgrade.
  assert.ok(await page.evaluate(()=>{run.fleet=[{type:1,rank:2}];run.spins=2;update();advance();advance();return panel.open&&run.spins===2}));
  await page.locator('dialog[open] .option').first().click();await page.evaluate(()=>{assign(start(5));ready()});
@@ -322,6 +387,18 @@ async function effectCheck(browser){
  assert.ok(await page.evaluate(()=>phase==='report'&&resultShown()===1));
  await page.keyboard.press('Space');await page.clock.runFor(300);
  assert.ok(await page.evaluate(()=>phase==='choice'));
+ // Fleet and Shop end a running merge and open its upgrade choice first.
+ for(const key of ['m','s']){
+  await page.evaluate(()=>{
+   if(panel.open)panel.close();
+   assign(start(5));run.fleet=[0,0,2].map(type=>({type,rank:1}));ready();
+   row=[0,0,0,2];held=[];preferred=null;phase='pick';update();
+  });
+  await page.keyboard.press('Space');await page.clock.runFor(100);
+  assert.ok(await page.evaluate(()=>!!joining()&&!panel.open));
+  await page.keyboard.press(key);
+  assert.deepEqual(await page.evaluate(()=>[phase,panel.open,joins]),['choice',true,null]);
+ }
  assert.deepEqual(errors,[]);
 }
 async function campaign(browser,input){

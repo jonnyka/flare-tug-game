@@ -1,4 +1,4 @@
-const waveCount=9,lessonSeed=3;
+const waveCount=9,lessonSeed=204;
 // Simulation runs at 30 Hz. Reel draws are independent of frame rate and battle length.
 // Type 5 is a wild on the reels and the raider hull in battle. Hull 6 is the tug.
 const types=['Fighter','Bomber','Frigate','Engineer','Carrier',,,'Warden','Snare','Prospector'];
@@ -30,7 +30,7 @@ const equipment=[
   ['Mine racks','Drone hits drop mines that deal 25% damage to nearby enemies.'],
   ['Salvage coil','Mine hits and missile impacts speed up carrier launches by up to 70%.'],
   ['Beacon','Last reel wild on each wave’s first spin.'],
-  ['Afterburner','+1 respin per wave.'],
+  ['Afterburner','+1 respin per spin.'],
   ['Hangar','Frigates launch 1 drone per shot.'],
   ['Distress call','More carriers on the reels.'],
   ['Repair crew','+1 hull after each wave.'],
@@ -59,10 +59,10 @@ const dangers=['Standard rules','Enemy hull +10%','Shop prices +1 CR','Enemy spe
 const challenges=[
   {name:'Pairs only',rule:'Single ships from the reels do not join',captain:0,danger:1,seed:20,pairs:true},
   {name:'Arsenal',rule:'4 pieces of equipment. Enemy hull +75%',captain:1,danger:1,seed:35,perks:[9,0,7,8],toughness:1.75},
-  {name:'Swarm season',rule:'Every wave without a boss is a swarm',captain:2,danger:3,seed:54,swarms:true},
+  {name:'Swarm season',rule:'Every wave without a boss is a swarm',captain:2,danger:3,seed:36,swarms:true},
   {name:'Ghost fleet',rule:'Stalkers in every wave from wave 2',captain:1,danger:2,seed:46,ghosts:true},
   {name:'Short supply',rule:'Each wave adds 1 spin. Start with 30 CR',captain:3,danger:1,seed:45,spins:1,credits:30},
-  {name:'Most wanted',rule:'A specialist in every wave without a boss',captain:0,danger:3,seed:23,wanted:true}
+  {name:'Most wanted',rule:'A specialist in every wave without a boss',captain:0,danger:3,seed:7,wanted:true}
 ];
 const law=run=>challenges[run.challenge]||{};
 const starOf=run=>captains[run.captain].star;
@@ -178,7 +178,7 @@ function spinCost(run,old=[],held=[]){
     run.rerolls++;
   }else{
     if(!run.spins)return null;
-    run.spins--;run.draws++;
+    run.spins--;run.draws++;run.rerolls=0;
   }
   return drawReels(run,old,held,run.rerolls);
 }
@@ -390,7 +390,7 @@ function encounter(run,kind=formation(run)){
     const swarm=kind==='swarm'&&special===undefined;
     // From wave 4, light scouts run ahead of slow heavy ships, so breaches come one at a time.
     const pace=wave>3&&!boss?(i*7%10)/9-.5:0;
-    const ramp=wave===waveCount?1.4:wave>3?1+.2*(wave-3):1;
+    const ramp=wave===waveCount?1.65:wave>3?1.18+.24*(wave-3):1;
     const hp=Math.round((15+wave*wave*15)*(law(run).toughness||1)*(run.danger>1?1.1:1)*ramp*(boss?(wave===waveCount?10:4):1)*(swarm ? .55 : armored ? .85 : special===undefined ? 1 : 1.8)*(1-.8*pace));
     // A specialist flies ahead of the formation
     const jitter=rand()*36,x=special===undefined?1190+Math.floor(i/5)*178+jitter:1130;

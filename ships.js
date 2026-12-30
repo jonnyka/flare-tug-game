@@ -281,7 +281,7 @@ function cloakTexture(id,phase){
 function ship(id,x,y,z,blink=false,engine=true){
   const elite=engine&&id!==5&&id!==6&&id<10&&z>6;
   const foe=id===5||id>9,sprite=hullTexture(id,elite,blink);
-  const scale=!engine?Math.min(5,Math.floor(164/sprite.width)):z===2?1:id===5?(z>5?5:3):id===6?5:foe?4:elite?4:3;
+  const scale=!engine?Math.min(5,Math.floor(164/sprite.width)):z===2?1:id===5?(z>5?6:4):id===6?6:foe||elite?5:4;
   const w=sprite.width*scale,h=sprite.height*scale;
   c.save();
   c.translate(Math.round(x),Math.round(y));

@@ -14,14 +14,13 @@ To play the opening of the video, open [seed 540](https://jonnyka.github.io/flar
 
 To try every captain, danger level and challenge without winning first, open [the unlock link](https://jonnyka.github.io/flare-tug-game/?unlock=all), skip the tutorial and press C. The link does not change saved progress.
 
-## A round
+## One wave
 
 The red button always holds the next step, and the bar above the reels shows where you are.
 
-1. SPIN the four reels. Hold one to three of them and the button respins the rest.
-2. TAKE the matching ships. Three of the same ship merge into one stronger ship, and the first merge of each type asks for an upgrade that every merged ship of that type gets.
-3. FIGHT once your spins are gone, or earlier with FIGHT NOW.
-4. Collect the REWARD. After some waves you pick equipment, a new ship for the reels or a route.
+1. GET SHIPS. You have two spins each wave. After each one, TAKE the matching ships, or hold one to three reels and respin the rest once per spin. Three of the same ship merge into one stronger ship, and the first merge of each type asks for an upgrade that every merged ship of that type gets.
+2. FIGHT once your spins are gone, or earlier with FIGHT NOW, which pays 2 credits for each of up to two unused spins.
+3. Collect the REWARD. After some waves you pick equipment, a new ship for the reels or a route.
 
 The radar lists what the next battle brings. A red mark beside a ship has the same icon as the threat on the radar. Escorts start in wave 2.
 
@@ -48,7 +47,7 @@ After waves 3 and 6 you choose a route for the next three waves. You can use eac
 | Glass Shoals | Glass plates absorb the first 3 hits on every enemy, or 5 from wave 7 | A salvaged ship joins after each wave |
 | Silent Reach | One stalker every wave, and 2 on wave 9 | +2 credits per wave |
 
-A stalker cannot be hit by guns and deals 3 hull damage. Each escort stops one. Wave 4 brings one stalker on any route, and wave 9 brings two. The readout under the tug has one slot per stalker. A check means an escort will stop it, and −3 means it will hit the hull.
+A stalker cannot be hit by guns and deals 3 hull damage. Each escort stops one. Wave 4 brings one stalker on any route, and wave 9 brings two. The readout under the tug has one slot per stalker. A check means an escort will stop it, and −3 means it will hit the hull. SEND ESCORT sits right below it. It needs two of a kind on the reels and pulses while it can still stop a stalker.
 
 ## Specialists
 
@@ -82,7 +81,7 @@ You pick one piece of equipment after waves 2, 4, 6 and 8. The dock sells more.
 | Mine racks | Drone hits drop mines that deal 25% damage to nearby enemies |
 | Salvage coil | Mine hits and missile impacts speed up carrier launches by up to 70% |
 | Beacon | The last reel is wild on each wave's first spin |
-| Afterburner | +1 respin per wave |
+| Afterburner | +1 respin per spin |
 | Hangar | Frigates launch 1 drone per shot |
 | Distress call | More carriers on the reels |
 | Repair crew | +1 hull after each wave |

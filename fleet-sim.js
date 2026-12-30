@@ -79,8 +79,12 @@ function simulate(seed,strategy='manage',observe,plan={}){
       let row=spinCost(run);
       const value=pick=>pick.count+.25*(pick.type===plan.focus);
       const best=()=>row.map((v,i)=>prize(row,i)).sort((a,b)=>value(b)-value(a))[0].type;
-      const keep=best();
-      row=spinCost(run,row,row.map(v=>v===keep||v===5))||row;
+      // Use every respin
+      for(let next=row;next;){
+        row=next;
+        const keep=best();
+        next=spinCost(run,row,row.map(v=>v===keep||v===5));
+      }
       const index=row.indexOf(best());
       if(observe&&run.spins===bank&&prize(row,index).count>=2){
         observe(structuredClone(run),row,index);

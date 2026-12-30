@@ -1,6 +1,10 @@
 const art=new Image(), canvas=document.querySelector('canvas'), c=canvas.getContext('2d');
 const main=document.querySelector('main'), output=document.querySelector('output');
 const p=look.palette, centers=[575,793,1009,1221];
+// The cockpit starts at DECK. The steps stand above it, and the field fills the rest.
+const DECK=636,STEPS=DECK-59;
+// The rules place ships around y 277. The screen spreads them over the taller field.
+const MIDDLE=322,rise=y=>MIDDLE+(y-277)*1.22,lift=o=>({...o,y:rise(o.y)});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const seedOf=()=>crypto.getRandomValues(new Uint32Array(1))[0]%100000;
 const params=new URLSearchParams(location.search);
@@ -97,10 +101,16 @@ function ready(){
   sound.reset();sound.forecast(run);still();
   phase='ready';b=null;struck=blocked=joins=null;held=[];news=award='';update();
 }
+// A press during a merge ends the animation. The upgrade choice comes before any other screen.
+function finishMerge(){
+  const merging=!!joins&&phase==='ready';
+  joins=null;
+  return merging&&promote();
+}
 const shop=button('Shop',492,0,300,60,openShop);
 function openShop(){
-  if(phase!=='ready')return;
-  joins=null;panel.ariaLabel='Shop';
+  if(phase!=='ready'||finishMerge())return;
+  panel.ariaLabel='Shop';
   function refresh(){
     panel.innerHTML='<h2>SHOP   /   '+run.credits+' CR   ·   '+run.spins+' SPINS</h2>';
     offers(run).forEach(({name,cost,desc,available},i)=>{
@@ -117,9 +127,10 @@ function openShop(){
   panel.showModal();
 }
 const manifest=button('Fleet',246,0,240,60,manage);
+const reserve=button('Reserve',250,66,450,48,manage);
 function manage(){
-  if(!['ready','pick'].includes(phase))return;
-  joins=null;panel.ariaLabel='Fleet';
+  if(!['ready','pick'].includes(phase)||finishMerge())return;
+  panel.ariaLabel='Fleet';
   let source=null,target=null,reservePage=0;
   function refresh(){
     const ships=run.fleet;
@@ -223,22 +234,22 @@ function text(str,x,y,size,color=p.paper){
   c.font='bold '+size+'px monospace';c.textAlign='center';c.fillStyle=color;c.fillText(str,x,y);
 }
 const sky=document.createElement('canvas');
-sky.width=836;sky.height=240;
+sky.width=836;sky.height=290;
 function makeSky(){
   const g=sky.getContext('2d'),rand=random(321);
-  g.fillStyle='#09072c';g.fillRect(0,0,836,240);
-  for(let i=0;i<20000;i++){
-    const x=rand()*836,y=120+95*Math.sin(x*.009)+42*(rand()+rand()+rand()-1.5);
+  g.fillStyle='#09072c';g.fillRect(0,0,836,290);
+  for(let i=0;i<24000;i++){
+    const x=rand()*836,y=145+115*Math.sin(x*.009)+50*(rand()+rand()+rand()-1.5);
     g.fillStyle=i%4?'#38177950':'#a642ec55';g.fillRect(x|0,y|0,2,2);
   }
-  for(let j=0;j<800;j++){
-    g.fillStyle=j%4?'#9186dc':'#ffe6ff';g.fillRect(rand()*836|0,rand()*240|0,1,1);
+  for(let j=0;j<960;j++){
+    g.fillStyle=j%4?'#9186dc':'#ffe6ff';g.fillRect(rand()*836|0,rand()*290|0,1,1);
   }
-  g.save();g.translate(612,66);g.rotate(-.27);
+  g.save();g.translate(612,84);g.rotate(-.27);g.scale(1.2,1.2);
   for(let i=-83;i<=83;i++){
     const w=Math.sqrt(83*83-i*i);
     g.fillStyle=['#7b54dc','#7245c6','#b68aff','#865ada'][Math.floor(rand()*4)];
-    g.fillRect(-w,i,2*w,1.3);
+    g.fillRect(-w,i,2*w,1.4);
     g.fillStyle='#25165caa';g.fillRect(-w,i,w*.85+i*.42,1.2);
   }
   for(const radius of [108,114,118,128,134]){
@@ -247,18 +258,18 @@ function makeSky(){
   g.restore();
 }
 function button(name,x,y,w,h,action){
-  const el=document.createElement('button');el.ariaLabel=name;
+  const el=document.createElement('button');el.ariaLabel=name;el.area=[x,y,w,h];
   Object.assign(el.style,{left:x/16.72+'%',top:y/9.41+'%',width:w/16.72+'%',height:h/9.41+'%'});
   el.onclick=action;main.append(el);return el;
 }
-const picks=centers.map((x,i)=>button('Recruit '+(i+1),x-97,595,194,225,()=>{turn=false;preferred=i;update()}));
+const picks=centers.map((x,i)=>button('Recruit '+(i+1),x-97,DECK+60,194,127,()=>{turn=false;preferred=i;update()}));
 const locks=centers.map((x,i)=>button('Hold '+(i+1),x-97,832,194,99,()=>hold(i)));
 // The red button always holds the next step.
-const action=button('Spin',1395,625,231,205,advance);
+const action=button('Spin',1395,DECK+92,231,160,advance);
 // The FIGHT step fights early and keeps unused spins. After a run it retries the same seed.
-const chips=[218,532,846,1160],chipWidth=294;
-const radar=button('Fight now',chips[2],480,chipWidth,50,aux);
-const guard=button('Send escort',16,128,232,92,()=>{turn=!turn;sound.notes(turn?[440,294]:[294,440]);update()});
+const chips=[[299,440],[759,294],[1073,294]],[fightX,chipWidth]=chips[1];
+const radar=button('Fight now',fightX,STEPS+4,chipWidth,50,aux);
+const guard=button('Send escort',8,484,232,86,()=>{turn=!turn;sound.notes(turn?[440,294]:[294,440]);update()});
 function canTurn(){
   return (suspended?drill:run.wave>1)&&phase==='pick'&&run.escort==null&&selection().count>=2;
 }
@@ -322,8 +333,13 @@ let offer=null;
 function preview(){
   const trace=[],next=structuredClone(run),reward=recruit(next,row,row.indexOf(selection().type),turn,trace);
   return {...reward,merges:trace.filter(t=>t.peers.length).map(t=>t.ship),
-    waiting:next.fleet.filter(s=>s.type===reward.type&&s.rank===1).length};
+    waiting:next.fleet.filter(s=>s.type===reward.type&&s.rank===1).length,benched:benched(next.fleet,trace)};
 }
+// New ships that found no place among the first six
+const benched=(fleet,trace)=>{
+  const names=[...new Set(trace.map(t=>t.ship))].filter(s=>fleet.indexOf(s)>=berths).map(title);
+  return names.length>1?names.length+' ships':names[0]||'';
+};
 const twins=ship=>Math.min(3,run.fleet.filter(s=>s.type===ship.type&&s.rank===ship.rank).length);
 function selection(){
   const choices=row.map((v,i)=>prize(row,i));
@@ -332,23 +348,25 @@ function selection(){
 }
 function update(){
   const picking=phase==='pick',again=respinning();
-  offer=picking&&!again?preview():null;
+  offer=picking&&!again&&!choosing()?preview():null;
   picks.forEach((el,i)=>{el.disabled=!picking||row[i]===5;el.ariaLabel='Choose '+(types[row[i]]||'Wild')+' '+(i+1)});
   locks.forEach((el,i)=>{
     el.disabled=!picking||used;el.ariaLabel='Hold '+(types[row[i]]||'Wild')+' '+(i+1);
     el.setAttribute('aria-pressed',String(!!held[i]));
   });
   guard.disabled=!canTurn();
+  guard.classList.toggle('urge',canTurn()&&stalkerCover(run,null,turning()).includes('open'));
   guard.setAttribute('aria-pressed',String(turn));
   guard.ariaLabel=turn?'Undo escort':'Send escort';
   shop.disabled=phase!=='ready';
   manifest.disabled=!['ready','pick'].includes(phase);
+  reserve.disabled=reserve.hidden=manifest.disabled||!!suspended||run.fleet.length<=berths;
   action.disabled=['spin','battle','choice'].includes(phase);
   action.ariaLabel=({choice:'Choose',ready:run.spins?'Spin':'Fight',spin:'Rolling',pick:again?'Respin':alone(selection())?'Skip':'Take',battle:'Fighting',report:'Next',end:'New run'})[phase];
   // A new run starts with one choice only: spin.
   radar.disabled=!(phase==='ready'&&run.spins&&run.draws||phase==='end');
   radar.ariaLabel=phase==='end'?'Retry the same run':'Fight now';
-  radar.style.left=(phase==='end'?836-chipWidth/2:chips[2])/16.72+'%';
+  radar.style.left=(phase==='end'?836-chipWidth/2:fightX)/16.72+'%';
   const lane=routeOf(run);
   output.textContent=(run.challenge===null?'':law(run).name+'. '+law(run).rule+'. ')+'Wave '+run.wave+(lane==null?'':', '+routes[lane][0])+'. Spins '+run.spins+'. Credits '+run.credits+'. Hull '+run.hull+'. '+news+' '+action.ariaLabel;
   if(picking){
@@ -374,7 +392,7 @@ function spin(again=false){
   sound.roll(held,reduced);row=next;phase='spin';spun=performance.now();update();
 }
 function respin(){
-  if(phase==='pick'&&!used&&!action.disabled&&held.filter(Boolean).length<4)spin(true);
+  if(phase==='pick'&&!used&&!action.disabled&&held.filter(Boolean).length<4&&(!suspended||respinning()))spin(true);
 }
 function aux(){
   if(phase==='ready'){news='Defend the convoy';deploy()}
@@ -384,7 +402,6 @@ function advance(){
   // The first press after a merge or a battle shows the result at once.
   if(joining()){joins=null;promote();return}
   if(['report','end'].includes(phase)&&resultShown()<1){endedAt=NEVER;return}
-  if(suspended&&phase==='report')return lessonSummary();
   if(phase==='end')newRun();
   else if(phase==='ready'){if(!promote())run.spins?spin():aux()}
   else if(phase==='report')between();
@@ -399,6 +416,8 @@ function advance(){
     else sound.notes(reward.bonus?[294,370,440,587,880,1175]:[370,494]);
     news=(reward.bonus?'JACKPOT + '+starName().toUpperCase()+'   /   ':'')+(reward.count?'+':'')+groupName(reward,!reward.count)+
       (reward.upgrades.length?'   /   → '+reward.upgrades.join(', '):'');
+    const spare=benched(run.fleet,trace);
+    if(spare)news+='   /   '+spare+' in reserve   /   Swap under FLEET';
     phase='ready';held=[];
     if(drill)return deploy();
     showJoin(trace.map((t,i)=>({...t,x:centers[reels[i]]??872})));
@@ -413,13 +432,14 @@ document.addEventListener('keydown',e=>{
   if(!suspended&&!panel.open&&['KeyP','Escape'].includes(e.code)){
     e.preventDefault();menuButton.click();return;
   }
-  if(suspended&&(e.code==='KeyT'||e.code==='Escape')){e.preventDefault();leaveLesson();return}
+  if(suspended&&(e.code==='KeyT'||e.code==='Escape'&&!(panel.open&&touring()))){e.preventDefault();leaveLesson();return}
   if(panel.open){
     if(e.code==='Escape'&&phase!=='choice'){e.preventDefault();panel.close()}
     return;
   }
-  if(phase==='pick'&&!suspended&&['ArrowLeft','ArrowRight'].includes(e.code)){
+  if(phase==='pick'&&(!suspended||lastPick())&&['ArrowLeft','ArrowRight'].includes(e.code)){
     e.preventDefault();
+    if(choosing())return picks[e.code==='ArrowRight'?0:3].click();
     let i=preferred??row.indexOf(selection().type);
     for(let n=0;n<4;n++){
       i=(i+(e.code==='ArrowRight'?1:3))%4;
@@ -430,7 +450,11 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyT')beginLesson();
   if(e.code==='KeyE')beginLesson(true);
   if(e.code==='KeyC'){e.preventDefault();pickCaptain()}
-  if(e.code==='Space'){e.preventDefault();action.click()}
+  if(e.code==='Space'){
+    e.preventDefault();
+    const aims=[...main.querySelectorAll('button.target:enabled')];
+    (aims.find(el=>el===document.activeElement)||aims[0]||action).click();
+  }
   if(e.code==='KeyR')phase==='end'?radar.click():respin();
   if(e.code==='KeyL'&&phase==='ready'&&!suspended)(run.spins?radar:action).click();
   if(e.code==='KeyM')manifest.click();
@@ -472,13 +496,14 @@ function drawBoss(x,y,flash,wave){
   }
   ship(5,x,y,11,flash);
 }
-function drawEnemies(enemies){
+function drawEnemies(list){
+    const enemies=list.map(lift);
     // The specialist goes on top
     for(const e of [...enemies].sort((a,b)=>(a.special!==undefined)-(b.special!==undefined)))if(e.hp>0){
       if(e.stalker){drawStalker(e);continue}
-      const size=e.boss?11:e.swarm?4:5;
+      const size=e.boss?13:e.swarm?5:6;
       if(e.boss)drawBoss(e.x,e.y,e.flash>0,run.wave);
-      else ship(hullOf(e),e.x,e.y,size,e.flash>0);
+      else ship(hullOf(e),e.x,e.y,5,e.flash>0);
       if(b&&b.tick<b.shieldUntil){
         c.strokeStyle=p.mint;c.lineWidth=4;
         c.beginPath();c.ellipse(e.x,e.y,size*9,size*6,0,0,Math.PI*2);c.stroke();
@@ -494,7 +519,7 @@ function drawEnemies(enemies){
           box(e.x-38,e.y+y+1,19,4,p.paper);
         }
       }
-      const bar=Math.max(72,e.y-size*5-8);
+      const bar=Math.max(72,e.y-size*5-10);
       box(e.x-34,bar,68,6,p.shade);
       box(e.x-34,bar,68*e.hp/e.max,6,p.danger);
     }
@@ -510,19 +535,42 @@ function drawCover(){
   if(!cover.length||suspended&&!drill)return;
   const met=s=>s==='covered'||s==='stopped';
   const loss=stalkerLoss(b||battle(run));
-  box(16,362,232,92,cover.every(met)?p.mint:p.danger);
-  box(20,366,224,84,p.shade);
-  text(cover.length===1?'STALKER':'STALKERS',132,391,21,p.paper);
+  box(8,392,232,88,cover.every(met)?p.mint:p.danger);
+  box(12,396,224,80,p.shade);
+  text(cover.length===1?'STALKER':'STALKERS',124,420,21,p.paper);
   const sprite=cloakTexture(5,0),zoom=cover.length>1?2:3,w=sprite.width*zoom,h=sprite.height*zoom;
   cover.forEach((state,i)=>{
-    const x=130+(i-(cover.length-1)/2)*112;
-    c.save();c.translate(x-26,422);c.scale(-1,1);
+    const x=124+(i-(cover.length-1)/2)*108;
+    c.save();c.translate(x-(cover.length>1?24:36),450);c.scale(-1,1);
     if(state==='stopped'||state==='hit')c.globalAlpha=.45;
     c.drawImage(sprite,-Math.round(w/2),-Math.round(h/2),w,h);
     c.restore();
-    if(met(state))glyph('check',x+22,422,p.mint);
-    else{text('−'+loss,x+(cover.length>1?10:30),430,23,p.danger);glyph('heart',x+(cover.length>1?36:60),423,p.danger,3)}
+    if(met(state))glyph('check',x+34,450,p.mint);
+    else{text('−'+loss,x+(cover.length>1?17:34),458,cover.length>1?20:23,p.danger);glyph('heart',x+(cover.length>1?41:64),451,p.danger,cover.length>1?2:3)}
   });
+}
+// The escort order, or what it still needs while a stalker is on the way.
+function escortNote(){
+  const cover=stalkerCover(run,b,turning()),open=cover.includes('open');
+  if(canTurn())return [turn?'UNDO ESCORT':'SEND ESCORT',
+    cover.length?cover.length>1&&selection().count===3?'Stops 2 stalkers':'Stops '+(cover.length>1?'1':'the')+' stalker':
+    selection().count===3?'Stops 2 hits':'Stops 1 hit',turn?p.mint:p.amber];
+  if(!open||suspended&&!drill)return null;
+  if(phase==='battle')return ['NO ESCORT','Guns can’t hit it',p.danger];
+  if(run.escort!=null||!['ready','pick','spin'].includes(phase))return null;
+  const pair=phase==='pick'&&row.some((_,i)=>prize(row,i).count>1);
+  if(pair)return ['SEND ESCORT','Pick the pair first','#8b93b8'];
+  if(phase==='pick'&&(run.spins||!used))return ['SEND ESCORT','Needs 2 of a kind','#8b93b8'];
+  if(phase!=='pick'&&run.spins||phase==='spin')return ['SEND ESCORT','Spin 2 of a kind','#8b93b8'];
+  return ['NO ESCORT',offers(run)[3].available?'Buy a spin in SHOP':'No spins left',p.danger];
+}
+function drawGuard(){
+  const note=escortNote();
+  if(!note)return;
+  const [name,detail,color]=note;
+  box(8,484,232,86,color);box(12,488,224,78,p.shade);
+  text(name,124,520,24,color);
+  fit(detail,124,550,21,214,p.paper);
 }
 // One curved shield. Each segment is a plate that absorbs one hit.
 function drawGlass(x,y,count){
@@ -619,13 +667,14 @@ function joining(){
   }
   return joins=null;
 }
+const bench=i=>392+i*66;
 const berth=(ship,fleet)=>{
   const i=fleet.indexOf(ship);
-  return i<berths?position(i,Math.min(berths,fleet.length)):{x:366+((i-berths)%3-1)*84,y:104};
+  return i<berths?lift(position(i,Math.min(berths,fleet.length))):{x:bench(Math.min(i-berths,4)),y:90};
 };
 function drawJoin(join){
   const {ship:made,before,after,peers,t}=join,goal=berth(made,after),gone=ease(t/FLY);
-  const x=join.x+(goal.x-join.x)*gone,y=530+(goal.y-530)*gone,fuse=(t-FLY)/FUSE;
+  const x=join.x+(goal.x-join.x)*gone,y=DECK+(goal.y-DECK)*gone,fuse=(t-FLY)/FUSE;
   if(fuse<.4){
     const pull=ease(fuse/.4);
     for(const peer of peers){
@@ -638,8 +687,16 @@ function drawJoin(join){
   if(joins.rung<join.i){joins.rung=join.i;sound.notes([587,880,1175],.06,.2)}
   const grow=(fuse-.4)/.6;
   ship(made.type,goal.x,goal.y,5+made.rank+Math.round(3*(1-ease(grow*2))),false,true);
-  ring(goal.x,goal.y,40+110*ease(grow),30+80*ease(grow),p.amber,grow);
-  text(title(made).toUpperCase(),goal.x,goal.y+(goal.y<150?64:-62),26,p.amber);
+  ring(goal.x,goal.y,50+130*ease(grow),38+96*ease(grow),p.amber,grow);
+  text(title(made).toUpperCase(),goal.x,goal.y+(goal.y<120?50:68),26,p.amber);
+}
+// Ships beyond the first six wait above the fleet and do not fight.
+function drawReserve(fleet,join){
+  const waiting=fleet.slice(berths);
+  if(!waiting.length||drill||arriving())return;
+  text('RESERVE',300,97,19,p.amber);
+  waiting.slice(0,5).forEach((s,i)=>{if(!join?.peers.includes(s))portrait(s.type,bench(i),90,2,s.rank>1)});
+  if(waiting.length>5)text('+'+(waiting.length-5),bench(5)-8,97,19,p.amber);
 }
 // A picture of a ship without its engine
 function portrait(type,x,y,scale,elite=false){
@@ -649,27 +706,28 @@ function portrait(type,x,y,scale,elite=false){
 // The middle of the field shows what the red button brings.
 function drawOffer(){
   if(phase!=='pick'||!offer)return;
-  const x=872,{type,count,bonus,merges,waiting}=offer;
-  box(x-192,134,384,merges.length>1?318:234,'#090d24d9');
-  if(!count&&!bonus)return text('NO PAIR',x,262,30,p.amber);
+  const x=872,{type,count,bonus,merges,waiting,benched}=offer,low=merges.length>1?492:406;
+  box(x-192,174,384,low-174+(benched?30:0),'#090d24d9');
+  if(benched)fit('FLEET FULL · '+benched.toUpperCase()+' TO RESERVE',x,low+12,20,380,p.danger);
+  if(!count&&!bonus)return text('NO PAIR',x,302,30,p.amber);
   const line=[...Array(count).fill(type),...bonus?[starOf(run)]:[]];
-  line.forEach((id,i)=>portrait(id,x+(i-(line.length-1)/2)*94,174,line.length>3?2:3));
-  fit('+'+groupName(offer,false).toUpperCase()+(bonus?' +1 '+starName().toUpperCase():''),x,230,27,370,bonus?p.amber:p.paper);
-  fit(jobs[type],x,260,20,370,p.ice);
+  line.forEach((id,i)=>portrait(id,x+(i-(line.length-1)/2)*94,214,line.length>3?2:3));
+  fit('+'+groupName(offer,false).toUpperCase()+(bonus?' +1 '+starName().toUpperCase():''),x,270,27,370,bonus?p.amber:p.paper);
+  fit(jobs[type],x,300,20,370,p.ice);
   merges.slice(0,2).forEach((made,i)=>{
-    const y=302+i*86;
+    const y=342+i*86;
     for(let n=0;n<3;n++)portrait(made.type,x-150+n*66,y,2,made.rank>2);
     text('→',x+44,y+10,32,p.amber);
     portrait(made.type,x+128,y,3,true);
     fit('3 MERGE INTO 1 '+title(made).toUpperCase(),x,y+50,20,370,p.amber);
   });
-  if(!merges.length)text(waiting+'/3 TO MERGE',x,322,22,p.amber);
+  if(!merges.length)text(waiting+'/3 TO MERGE',x,362,22,p.amber);
 }
 // Notes after a step, one part per line
 function drawNews(){
   if(phase!=='ready'||arriving()||suspended)return;
   const words=news||(run.wave===1&&!run.draws&&law(run).rule)||'';
-  let y=236;
+  let y=286;
   words.split('   /   ').filter(Boolean).forEach((part,i)=>{y=wrap(part,872,y,i?21:26,370,i?p.paper:p.amber)+8});
 }
 function forecast(){
@@ -677,20 +735,22 @@ function forecast(){
   drawEnemies(view.enemies);
   const marked={};
   for(const {icon,safe,slot} of notes)if(!safe&&view.units[slot]){
-    const {x,y}=view.units[slot],shift=marked[slot]=(marked[slot]??-1)+1;
-    glyph(icon,x+88+shift*40,y-1,p.danger);
+    const {x,y}=lift(view.units[slot]),shift=marked[slot]=(marked[slot]??-1)+1;
+    glyph(icon,x+100+shift*40,y-1,p.danger);
   }
 }
 function drawRadar(){
   const fighting=phase==='battle',foes=fighting?b.enemies.filter(e=>e.hp>0).length:['ready','pick','spin'].includes(phase)?encounter(run).length:0;
   const notes=['ready','pick'].includes(phase)&&!suspended&&!arriving()?forecastNotes(battle(run)):[];
-  if(notes.length)box(112,596,280,246,'#00251bec');
+  if(notes.length)box(118,DECK+60,268,150,'#00251bec');
+  const pitch=notes.length>2?48:64;
   notes.forEach(({icon,safe,title,hint},i)=>{
-    const y=636+i*78;
+    const y=DECK+78+i*pitch;
     glyph(safe?'check':icon,138,y+3,safe?p.mint:p.danger);
-    label(title,160,y-2,20,safe?p.mint:p.paper,230);
-    label(hint,160,y+25,20,safe?p.mint:p.amber,230);
+    label(title,160,y,20,safe?p.mint:p.paper,222);
+    label(hint,160,y+22,20,safe?p.mint:p.amber,222);
   });
+  if(fighting&&!suspended)drawAlert();
   box(132,842,235,38,'#00251b');
   if(foes)text(foes+(foes===1?' ENEMY':' ENEMIES'),251,870,26,p.mint);
 }
@@ -730,21 +790,27 @@ function recap(){
   if(b.salvage!==undefined)details.push(types[b.salvage]+' joins');
   if(b.stolen)details.push('Thief took '+b.stolen+' CR');
   if(phase==='end')details.push('Wave '+run.wave,run.kills+' kills','Seed '+run.seed);
-  const low=run.hull?0:-60;
-  box(790,170,760,154+low+(details.length?44:0)+(award?50:0),'#090d24f5');
-  box(790,170,760,4,p.ice);
-  text(run.hull?run.wave===waveCount?'CONVOY SAVED':'WAVE '+run.wave+' CLEAR':'CONVOY LOST',1170,222,34,run.hull?p.ice:p.danger);
+  const low=run.hull?0:-60,rows=[];
+  if(details.length)rows.push([details.join(' · '),24,p.paper]);
+  if(b.stalkerHits){
+    const many=b.stalkerHits>1;
+    rows.push([(many?b.stalkerHits+' stalkers':'A stalker')+' hit for '+b.breaches.Stalker+'. '+
+      (b.prevented?'Each escort stops 1 hit.':'SEND ESCORT stops '+(many?'them.':'it.')),24,p.amber]);
+  }
+  if(award)rows.push([award,22,p.amber]);
+  box(790,210,760,154+low+48*rows.length,'#090d24f5');
+  box(790,210,760,4,p.ice);
+  text(run.hull?run.wave===waveCount?'CONVOY SAVED':'WAVE '+run.wave+' CLEAR':'CONVOY LOST',1170,262,34,run.hull?p.ice:p.danger);
   stats.forEach(([icon,words,color],i)=>{
     const x=1170+(i-(stats.length-1)/2)*(stats.length>2?230:320);
-    glyph(icon,x-(words.length>4?86:44),278,color);
-    text(words,x+(words.length>4?18:14),288,28,color);
+    glyph(icon,x-(words.length>4?86:44),318,color);
+    text(words,x+(words.length>4?18:14),328,28,color);
   });
-  if(details.length)fit(details.join(' · '),1170,342+low,24,720,p.paper);
-  if(award)fit(award,1170,342+low+(details.length?44:8),22,730,p.amber);
+  rows.forEach(([words,size,color],i)=>fit(words,1170,384+low+44*i,size,725,color));
 }
 function field(now){
   const [dx,dy]=shake(now),push=surge(),wrecked=b?.fx.find(f=>f.body===6),lost=b?.done&&!run.hull&&!suspended;
-  box(0,60,1672,480,p.space);
+  box(0,60,1672,DECK-60,p.space);
   c.save();c.translate(dx,dy);
   heavens(now);
   // Tug and its illuminated habitation rings. A breach shakes it and shows the hull lost.
@@ -753,73 +819,71 @@ function field(now){
   c.save();
   if(hurt&&!reduced)c.translate(Math.round(Math.sin(since/16)*7*(1-since/260)),0);
   if(!lost||wrecked?.age<BLAST){
+  // Drawn around 0,0 and a fifth larger than its numbers
+  c.save();c.translate(24,MIDDLE);c.scale(1.2,1.2);c.translate(-24,-277);
   trail(70,277);
   box(32,240,126,77,p.shade);box(36,250,103,54,hurt?p.danger:p.ice);
   for(let x=45;x<140;x+=22){
     box(x,232,13,91,'#474779');box(x+2,235,7,88,p.paper);
     box(x+13,258,8,31,p.amber);
   }
-  ship(6,161,277,8,hurt);
+  c.restore();
+  ship(6,188,MIDDLE,8,hurt);
   }
   c.restore();
-  if(since<1300)text('−'+struck.loss,142,214-Math.round(Math.min(1,since/300)*14),44,p.danger);
+  if(since<1300)text('−'+struck.loss,142,252-Math.round(Math.min(1,since/300)*14),44,p.danger);
   const escort=b?b.escort:run.escort;
   if(escort!=null){
     const near=reduced?1:ease((clock-escortAt)/520);
-    c.save();c.translate(Math.round(escortFrom+(142-escortFrom)*near),Math.round(530+(147-530)*near));c.scale(-1,1);ship(escort,0,0,6);c.restore();
+    c.save();c.translate(Math.round(escortFrom+(142-escortFrom)*near),Math.round(DECK+(rise(147)-DECK)*near));c.scale(-1,1);ship(escort,0,0,6);c.restore();
     const backup=b?b.escortCarrier:run.escortCarrier;
     if(backup){
-      c.save();c.translate(142,91);c.scale(-1,1);ship(starOf(run),0,0,5);c.restore();
+      c.save();c.translate(142,101);c.scale(-1,1);ship(starOf(run),0,0,5);c.restore();
     }
-    text(backup?'2 ESCORTS':'1 ESCORT',142,203,21,p.mint);
+    text(backup?'2 ESCORTS':'1 ESCORT',142,226,21,p.mint);
   }
   const met=b&&blocked?now-blocked.at:Infinity;
   if(met<1300)text('BLOCKED'+(blocked.count>1?' ×'+blocked.count:''),244,122-Math.round(Math.min(1,met/300)*14),28,p.mint);
-  if(canTurn()){
-    box(16,128,232,92,turn?p.mint:p.amber);
-    box(20,132,224,84,p.shade);
-    text(turn?'UNDO ESCORT':'SEND ESCORT',132,165,24,turn?p.mint:p.amber);
-    text(selection().count===3?'Stops 2 hits':'Stops 1 hit',132,198,21,p.paper);
-  }
   c.restore();
-  drawCover();
+  drawCover();drawGuard();
   c.save();c.translate(Math.round(push*34),0);
   const join=b?null:joining(),fleet=join?join.before:run.fleet;
   const ships=b?b.units:fleet.slice(0,berths);
   ships.forEach((s,i)=>{
     if(b&&!s.armor||join?.peers.includes(s))return;
-    const pos=b?s:position(i,ships.length);
+    const pos=lift(b?s:position(i,ships.length));
     if(b&&b.tick<s.jammedUntil){
-      text('JAM '+Math.ceil((s.jammedUntil-b.tick)/30)+'s',pos.x,pos.y-40,20,p.danger);
+      text('JAM '+Math.ceil((s.jammedUntil-b.tick)/30)+'s',pos.x,pos.y-46,20,p.danger);
     }
     trail(pos.x,pos.y,push);
     ship(s.type,pos.x,pos.y,5+s.rank);
     if(b){
-      box(pos.x-33,pos.y+39,66,5,p.shade);
-      box(pos.x-33,pos.y+39,66*s.armor/armor(s),5,p.mint);
+      box(pos.x-40,pos.y+48,80,6,p.shade);
+      box(pos.x-40,pos.y+48,80*s.armor/armor(s),6,p.mint);
     }
     if(!b&&!arriving()){
       // A pair waits for its third ship
       const pair=twins(s)===2;
-      text(title(s),pos.x-(pair?22:0),pos.y+54,19,p.paper);
-      if(pair)text('2/3',pos.x+title(s).length*5.7+8,pos.y+54,19,p.amber);
+      text(title(s),pos.x-(pair?22:0),pos.y+66,20,p.paper);
+      if(pair)text('2/3',pos.x+title(s).length*6+8,pos.y+66,20,p.amber);
     }
-    if(s.rank>1&&!(b&&b.tick<s.jammedUntil))text('★'.repeat(s.rank-1),pos.x,pos.y-40,21,p.amber);
+    if(s.rank>1&&!(b&&b.tick<s.jammedUntil))text('★'.repeat(s.rank-1),pos.x,pos.y-46,21,p.amber);
   });
+  if(!b)drawReserve(fleet,join);
   if(join)drawJoin(join);
   c.restore();
   if(b){
     if(b.pod&&b.tick<b.pod.impact){
       const {source,victim,screen,impact}=b.pod;
-      const from=b.enemies[source],to=b.units[screen>=0?screen:victim],t=b.tick/impact;
+      const from=lift(b.enemies[source]),to=lift(b.units[screen>=0?screen:victim]),t=b.tick/impact;
       const x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t;
       box(x-17,y-8,34,16,p.danger);box(x-12,y-4,17,8,p.paper);box(x+17,y-3,26,6,p.amber);
     }
     for(const t of b.tracers){
-      c.strokeStyle=t.repair?p.mint:t.hue===undefined?p.danger:colors[t.hue];c.lineWidth=4;c.beginPath();c.moveTo(t.from.x,t.from.y);
-      c.lineTo(t.to.x,t.to.y);c.stroke();
+      c.strokeStyle=t.repair?p.mint:t.hue===undefined?p.danger:colors[t.hue];c.lineWidth=4;c.beginPath();c.moveTo(t.from.x,rise(t.from.y));
+      c.lineTo(t.to.x,rise(t.to.y));c.stroke();
     }
-    for(const m of b.mines)text('✦',m.x,m.y,26,p.amber);
+    for(const m of b.mines)text('✦',m.x,rise(m.y),26,p.amber);
     drawEnemies(b.enemies);drawDesigns();
     const drones=b.shots.reduce((n,s)=>n+(s.type===4),0);
     crowded=drones>(crowded?45:75);
@@ -827,15 +891,15 @@ function field(now){
       if(s.type===4){
         // Drones keep the spread of their launch. A big swarm shows one in four, picked by launch time.
         if(crowded&&((b.tick-s.age)*3+Math.round(s.offset/25))%4)continue;
-        ship(0,s.x+s.offset*.45+Math.sin(s.age*.4+s.offset)*5,s.y,2);
+        ship(0,s.x+s.offset*.45+Math.sin(s.age*.4+s.offset)*5,rise(s.y),2);
       }
       else {
-        const a=Math.atan2(s.target.y-s.y,s.target.x-s.x);
-        c.save();c.translate(s.x,s.y);c.rotate(a);
+        const a=Math.atan2(rise(s.target.y)-rise(s.y),s.target.x-s.x);
+        c.save();c.translate(s.x,rise(s.y));c.rotate(a);
         box(-30,-3,31,6,colors[s.type]);box(-13,-1,18,3,'white');c.restore();
       }
     }
-    b.fx.forEach(explosion);
+    for(const f of b.fx)explosion(lift(f));
     c.restore();
   }else{
     c.restore();
@@ -845,9 +909,8 @@ function field(now){
     drawOffer();if(!join)drawNews();
     heading();introduce(now);
   }
-  drawAlert();
-  if(b?.done&&!suspended&&resultShown()){
-    c.save();c.translate(Math.round((1-resultShown())*980),0);recap();c.restore();
+  if(b?.done&&!drill&&resultShown()){
+    c.save();c.translate(Math.round((1-resultShown())*980),35);recap();c.restore();
   }
   box(0,0,1672,62,p.space);
   text('WAVE '+run.wave+'/'+waveCount+(menuButton.disabled?'':' ▾'),122,41,24,p.ice);
@@ -858,43 +921,48 @@ function field(now){
   text('HULL',1280,41,23);
   for(let i=0;i<12;i++)box(1340+i*26,20,21,23,i<run.hull?p.mint:p.shade);
 }
-// One line at the top of the battle, only while something happens
+// During a battle the radar reports what happens.
 function drawAlert(){
-  if(phase!=='battle'||suspended)return;
-  let line='';
-  if(b.events.length&&b.tick<160)line=b.events.at(-1);
-  if(b.prevented)line='Escort stopped '+b.prevented+' damage';
-  if(b.order&&b.tick<b.order.tick+65)line=b.order.result||b.order.name+' in '+((b.order.tick-b.tick)/30).toFixed(1)+'s · '+orderInfo(b.order,b.units)[1];
-  if(line)fit(line,836,100,25,1100,p.paper);
+  let lines=[];
+  if(b.events.length&&b.tick<160)lines=[b.events.at(-1)];
+  if(b.prevented)lines=['Escort stopped '+b.prevented+' damage'];
+  if(b.order&&b.tick<b.order.tick+65)lines=b.order.result?[b.order.result]:[b.order.name+' in '+((b.order.tick-b.tick)/30).toFixed(1)+'s',orderInfo(b.order,b.units)[1]];
+  if(!lines.length)return;
+  box(118,DECK+60,268,150,'#00251bec');
+  let y=DECK+(lines.length>1?92:108);
+  lines.forEach((line,i)=>{y=wrap(line,251,y,21,262,i?p.amber:p.paper)+10});
 }
-// The four steps of a round. The lit step has the same name as the red button.
+// The three steps of a round. Every spin belongs to the first one, so the light never moves back.
 function drawSteps(){
-  box(0,476,1672,59,p.space);
+  box(0,STEPS,1672,59,p.space);
   if(phase==='end'){
     const x=836-chipWidth/2;
-    box(x,480,chipWidth,50,p.amber);box(x+3,483,chipWidth-6,44,p.shade);
-    return text('RETRY [R]',836,514,25,p.amber);
+    box(x,STEPS+4,chipWidth,50,p.amber);box(x+3,STEPS+7,chipWidth-6,44,p.shade);
+    return text('RETRY [R]',836,STEPS+38,25,p.amber);
   }
-  const now=phase==='choice'?b?3:1:{ready:run.spins?0:2,spin:0,pick:respinning()?0:1,battle:2,report:3}[phase];
+  const now=phase==='choice'?b?2:0:{ready:run.spins?0:1,spin:0,pick:0,battle:1,report:2}[phase];
   const early=!radar.disabled,bonus=2*Math.min(2,run.spins);
-  ['SPIN'+(run.spins?' · '+run.spins+' LEFT':''),'TAKE','FIGHT','REWARD'].forEach((name,i)=>{
-    const x=chips[i],on=i===now,open=i===2&&early;
-    if(i)text('›',x-10,516,34,'#48627e');
-    if(on)box(x,480,chipWidth,50,p.amber);
-    else if(open){box(x,480,chipWidth,50,p.amber);box(x+3,483,chipWidth-6,44,p.shade)}
-    text((i+1)+' '+(open?name+' NOW +'+bonus+' CR':name),x+chipWidth/2,514,25,on?p.space:open?p.amber:'#8b93b8');
+  const left=now?'':' · '+(run.spins?run.spins+(run.spins>1?' SPINS':' SPIN')+' LEFT':phase==='choice'?'NO SPINS LEFT':'LAST SPIN');
+  ['GET SHIPS'+left,'FIGHT','REWARD'].forEach((name,i)=>{
+    const [x,wide]=chips[i],on=i===now,open=i===1&&early;
+    if(i)text('›',x-10,STEPS+40,34,'#48627e');
+    if(on)box(x,STEPS+4,wide,50,p.amber);
+    else if(open){box(x,STEPS+4,wide,50,p.amber);box(x+3,STEPS+7,wide-6,44,p.shade)}
+    text((i+1)+' '+(open?name+' NOW +'+bonus+' CR':name),x+wide/2,STEPS+38,25,on?p.space:open?p.amber:'#8b93b8');
   });
 }
+// The reel window shows one ship at a time.
 function reels(now){
+  const top=DECK+61,tall=125;
   const reward=selection(),picking=phase==='pick';
   const diverted=turn?row.lastIndexOf(reward.type):-1;
-  box(533,567,530,21,'#221e23');
+  box(533,DECK+32,530,21,'#221e23');
   centers.forEach((x,i)=>{
     const moving=phase==='spin'&&!held[i];
     const shift=moving&&!reduced?Math.max(0,1-(now-spun)/(440+i*155))**2*9:0;
-    c.save();c.beginPath();c.roundRect(x-96,596,192,226,20);c.clip();
+    c.save();c.beginPath();c.roundRect(x-96,top,192,tall,16);c.clip();
     for(let j=Math.floor(shift)-1;j<=Math.floor(shift)+2;j++){
-      const id=j===0?row[i]:enlist(run,(row[i]+j+15)%5),y=708+Math.round((j-shift)*126);
+      const id=j===0?row[i]:enlist(run,(row[i]+j+15)%5),y=top+63+Math.round((j-shift)*126);
       box(x-97,y-63,194,126,'#ffe5bc');box(x-97,y+59,194,4,'#ad845c');
       if(j===0&&i===diverted){
         box(x-97,y-63,194,122,p.mint);
@@ -905,23 +973,23 @@ function reels(now){
       // Only the ship on the line is named. A neighbour's name would sit above it.
       if(Math.abs(j-shift)<.6)text((types[id]||'Wild').toUpperCase(),x,y+50,21,p.space);
     }
-    const shade=c.createLinearGradient(0,596,0,822);
-    for(const [a,col] of [[0,'#2b170cc7'],[.29,'#67300400'],[.7,'#67300400'],[1,'#241205cf']])shade.addColorStop(a,col);
-    c.fillStyle=shade;c.fillRect(x-96,596,192,226);c.restore();
+    const shade=c.createLinearGradient(0,top,0,top+tall);
+    for(const [a,col] of [[0,'#2b170cb0'],[.2,'#67300400'],[.88,'#67300400'],[1,'#241205b0']])shade.addColorStop(a,col);
+    c.fillStyle=shade;c.fillRect(x-96,top,192,tall);c.restore();
     // The reels that TAKE leaves behind go dark.
-    const chosen=!alone(reward)&&(reward.type===row[i]||row[i]===5),again=respinning();
+    const open=choosing(),chosen=open||!alone(reward)&&(reward.type===row[i]||row[i]===5),again=respinning();
     const idle=phase==='ready'&&!run.spins||['battle','report','end','choice'].includes(phase);
     if(idle||picking&&(again?!held[i]:!chosen)){
-      c.save();c.beginPath();c.roundRect(x-96,596,192,226,20);c.clip();box(x-96,596,192,226,'#1b0f0a8c');c.restore();
+      c.save();c.beginPath();c.roundRect(x-96,top,192,tall,16);c.clip();box(x-96,top,192,tall,'#1b0f0a8c');c.restore();
     }
-    if(picking&&!again&&chosen&&i!==diverted){box(x-53,570,106,14,p.amber);box(x-45,574,90,4,'white')}
+    if(picking&&!again&&!open&&chosen&&i!==diverted){box(x-53,DECK+35,106,14,p.amber);box(x-45,DECK+39,90,4,'white')}
     const locked=held[i]&&(picking||phase==='spin');
     box(x-63,866,126,39,locked?p.amber:'#f6deb7');
-    text(locked?'HELD':picking&&!used?'HOLD '+(i+1):'—',x,894,22,p.space);
+    text(locked?'HELD':picking&&!used&&!lastPick()?'HOLD '+(i+1):'—',x,894,22,p.space);
   });
   drawRadar();
-  box(1415,660,188,109,'#ac2124');
-  fit({choice:'PICK',ready:run.spins?'SPIN':'FIGHT',pick:respinning()?'RESPIN':alone(reward)?'SKIP':'TAKE',spin:'···',battle:'···',report:'NEXT',end:'NEW RUN'}[phase],1509,731,42,184);
+  box(1415,DECK+130,188,70,'#ac2124');
+  fit({choice:'PICK',ready:run.spins?'SPIN':'FIGHT',pick:respinning()?'RESPIN':alone(reward)?'SKIP':'TAKE',spin:'···',battle:'···',report:'NEXT',end:'NEW RUN'}[phase],1509,DECK+180,42,184);
   drawSteps();
 }
 function draw(now){
@@ -940,7 +1008,7 @@ function draw(now){
     if(b.done){
       endedAt=clock;
       if(!run.hull&&!drill){
-        b.fx.push({x:161,y:277,color:p.danger,size:3,body:6,age:0,life:66});
+        b.fx.push({x:188,y:277,color:p.danger,size:3,body:6,age:0,life:66});
         sound.rupture();
       }
       b.finale=b.fx.some(f=>f.size===3);
@@ -966,9 +1034,9 @@ function draw(now){
     });
   }
   previous=now;
-  c.drawImage(art,0,0);
-  c.save();c.beginPath();c.rect(0,0,1672,535);c.clip();field(now);c.restore();
-  reels(now);guidePaint();
+  c.drawImage(art,0,DECK);
+  c.save();c.beginPath();c.rect(0,0,1672,DECK);c.clip();field(now);c.restore();
+  reels(now);guidePaint(now);
   requestAnimationFrame(draw);
 }
 main.addEventListener('click',e=>{

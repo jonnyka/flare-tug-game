@@ -46,12 +46,17 @@ test('wing leader drones leave mines that recharge the carrier',()=>{
 });
 
 const {spinCost,nextWave,offers,buy}=require('./fleet');
-test('spins carry over, draws vary, and rerolls share a wave limit',()=>{
+test('spins carry over, draws vary, and every spin has one respin',()=>{
   const r=start(7),first=spinCost(r);
   assert.equal(r.spins,1);
   const retry=spinCost(r,first,[true]);
   assert.equal(retry[0],first[0]);
   assert.equal(spinCost(r,retry),null);
+  const second=spinCost(structuredClone({...r,spins:1}));
+  const next={...structuredClone(r),spins:1};
+  assert.deepEqual(spinCost(next),second);
+  assert.ok(spinCost(next,second,[true]));
+  assert.equal(spinCost(next,second,[true]),null);
   const b=battle(r);b.enemies=[];tick(r,b);
   assert.equal(b.pay,5);assert.equal(r.credits,10);
   nextWave(r);assert.equal(r.spins,3);

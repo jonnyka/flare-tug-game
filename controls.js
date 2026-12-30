@@ -38,7 +38,7 @@ function padAction(id){
   const dialog=document.querySelector('dialog[open]');
   if(id===1||id===9){
     if(dialog===menu||dialog===mixer)dialog.close();
-    else if(suspended)leaveLesson();
+    else if(suspended&&!(panel.open&&touring()))leaveLesson();
     else if(panel.open&&phase!=='choice')panel.close();
     else if(!dialog)menuButton.click();
     return;

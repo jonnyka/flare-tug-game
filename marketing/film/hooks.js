@@ -4,7 +4,7 @@
   const film=window.film={time:0,queue:[],sounds:[],clips:[],bus:[]};
   performance.now=()=>film.time;
   window.requestAnimationFrame=fn=>film.queue.push(fn);
-  localStorage.setItem('flare-tug.flight-school.v1','seen');
+  localStorage.setItem('flare-tug.flight-school.v2','seen');
   let seed=1;
   Math.random=()=>{seed=seed*16807%2147483647;return seed/2147483647};
   const param=()=>({value:1,ramps:[],
