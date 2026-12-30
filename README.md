@@ -20,7 +20,7 @@ The red button always holds the next step, and the bar above the reels shows whe
 
 1. GET SHIPS. You have two spins each wave. After each one, TAKE the matching ships, or hold one to three reels and respin the rest once per spin. Three of the same ship merge into one stronger ship, and the first merge of each type asks for an upgrade that every merged ship of that type gets.
 2. FIGHT once your spins are gone, or earlier with FIGHT NOW, which pays 2 credits for each of up to two unused spins.
-3. Collect the REWARD. After some waves you pick equipment, a new ship for the reels or a route.
+3. Pick a REWARD. The result of the fight stands above the choice. The first equipment offer always has one item that changes the reels, and the reels name the equipment that changed them.
 
 The radar lists what the next battle brings. A red mark beside a ship has the same icon as the threat on the radar. Escorts start in wave 2.
 
@@ -36,6 +36,21 @@ node --test
 Open **Flare Tug.html** in the generated **dist** folder. The build embeds its scripts and artwork in one offline HTML file.
 
 For a reproducible example, append `?seed=2` to the file URL. This skips training. Spin once to roll three engineers. Try G, undo with G, then choose which offer to take. A wild counts toward a match. Four matching symbols let you turn one back and still earn the carrier.
+
+## Spare ships
+
+Only the first six ships fight. Under FLEET a ship can swap places with another, turn into XP with Absorb, or give its part to an active ship. Absorb and parts use the ship up, so a spare is the usual choice.
+
+| Spare | Part | Effect in every battle |
+| --- | --- | --- |
+| Bomber, Prospector | Warhead | The first shot hits every enemy near its target |
+| Frigate, Warden, Snare | Shield plate | Blocks the first shot, and the ship fires back at once |
+
+The fleet carries one part at a time. A new part replaces the old one, and a merge keeps it.
+
+### Tow prototype
+
+Add `?tow=1` to the address to try it. After a spin, TOW puts one ship that you leave behind on the first reel of the next spin, and it costs the respin. It is off by default until it has been tested on its own.
 
 ## Routes
 

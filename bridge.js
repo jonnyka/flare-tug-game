@@ -9,15 +9,16 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const seedOf=()=>crypto.getRandomValues(new Uint32Array(1))[0]%100000;
 const params=new URLSearchParams(location.search);
 let run=start(params.has('seed')?Number(params.get('seed'))>>>0:seedOf());
-let preferred=0,turn=false;
+let preferred=0,turn=false,towed=null;
+const towing=params.get('tow')==='1';
 const panel=document.querySelector('dialog');
-const left=()=>1+Number(run.perks.includes(3))-run.rerolls;
+const left=()=>respins(run)-run.rerolls;
 // Small pictures for dialogs. A number is a hull and a name is a glyph.
-function picture(icon,elite=false){
+function picture(icon,elite=false,color=p.amber){
   if(typeof icon==='number')return hullTexture(icon,elite).toDataURL();
   const el=document.createElement('canvas'),g=el.getContext('2d');
   el.width=el.height=7;
-  symbols[icon].forEach((bits,y)=>{for(let x=0;x<7;x++)if(bits&(64>>x)){g.fillStyle=p.amber;g.fillRect(x,y,1,1)}});
+  symbols[icon].forEach((bits,y)=>{for(let x=0;x<7;x++)if(bits&(64>>x)){g.fillStyle=color;g.fillRect(x,y,1,1)}});
   return el.toDataURL();
 }
 function choose(title,items,apply,scene){
@@ -26,8 +27,10 @@ function choose(title,items,apply,scene){
   panel.ariaLabel=title;
   const heading=document.createElement('h2');
   heading.textContent=title;panel.append(heading);
+  const fresh=strip;strip=null;
+  if(fresh)panel.prepend(fresh);
   if(scene)panel.append(scene);
-  for(const [name,desc,id,locked,icon] of items){
+  for(const [name,desc,id,locked,icon,extra] of items){
     const button=document.createElement('button');
     button.className='option';button.ariaLabel=name;button.disabled=!!locked;
     button.textContent=name;
@@ -35,12 +38,13 @@ function choose(title,items,apply,scene){
     for(const line of desc.split('\n')){
       const span=document.createElement('span');span.textContent=line;sub.append(span);
     }
+    if(extra)sub.append(extra);
     if(items.some(item=>item[4]!==undefined)){
       const image=document.createElement(icon===undefined?'i':'img');
       if(icon!==undefined){image.src=picture(icon);image.alt=''}
       button.classList.add('hulls');button.prepend(image);
     }
-    button.append(sub);button.ariaDescription=desc.replace('\n','. ');
+    button.append(sub);button.ariaDescription=desc.replaceAll('\n','. ');
     button.onclick=()=>{panel.close();apply(id)};
     panel.append(button);
   }
@@ -48,6 +52,11 @@ function choose(title,items,apply,scene){
     const skip=document.createElement('button');skip.textContent='Skip tutorial';skip.onclick=leaveLesson;panel.append(skip);
   }
   panel.showModal();
+  if(!fresh)return;
+  // This screen opens by itself, so a press meant for the battle must not pick anything.
+  const open=[...panel.querySelectorAll('button:enabled')];
+  for(const el of open)el.disabled=true;
+  setTimeout(()=>{for(const el of open)el.disabled=false;if(panel.open&&open[0]?.isConnected)open[0].focus()},350);
 }
 panel.oncancel=e=>{if(phase==='choice')e.preventDefault()};
 // The first merge of each type asks how every ship of that type fights.
@@ -66,9 +75,28 @@ function deploy(){
   sound.launch();b=battle(run);struck=blocked=null;phase='battle';elapsed=0;launchAt=clock;endedAt=NEVER;update();
 }
 const emblems=['mine',4,'star','spin',2,4,'heart','bolt',1,0,'coin','signal'];
+// The result of the battle, shown above the choice that follows it
+let strip=null,lastWave='';
+function reportStrip(){
+  const {stats,rows}=report(),units={coin:' CR',spin:' spin'};
+  const el=document.createElement('div'),name=document.createElement('b');
+  el.className='report';name.textContent='WAVE '+run.wave+' CLEAR';el.append(name);
+  const words=stats.map(([icon,value,color])=>{
+    const stat=document.createElement('span'),image=document.createElement('img');
+    image.src=picture(icon,false,color);image.alt='';stat.style.color=color;
+    const line=value+(units[icon]||(b.damage?' hull':''))+(icon==='spin'&&b.banked>1?'s':'');
+    stat.append(image,line);el.append(stat);
+    return line;
+  });
+  for(const [line] of rows){const note=document.createElement('small');note.textContent=line;el.append(note)}
+  if(!suspended)lastWave='Wave '+run.wave+' · '+[...words,...rows.map(([line])=>line)].join(' · ');
+  return el;
+}
+const choiceNext=()=>run.wave%2===0&&options(run).length>0||draftOpen(run)||eventAt(run)!==null||routeChoices(run).length>0;
 function between(){
+  strip=reportStrip();
   if(run.wave%2===0&&options(run).length){
-    return choose('WAVE '+run.wave+' REWARD   /   PICK 1 FOR THE WHOLE RUN',options(run).map(id=>[...gear(run,id),id,false,emblems[id]===4?starOf(run):emblems[id]]),id=>{
+    return choose('REWARD   /   PICK 1 FOR THE WHOLE RUN',options(run).map(id=>[...gear(run,id),id,false,emblems[id]===4?starOf(run):emblems[id]]),id=>{
       run.perks.push(id);chart();
     });
   }
@@ -79,7 +107,7 @@ function chart(){
   const met=eventAt(run);
   if(met!==null)return meet(met);
   const ids=routeChoices(run);
-  if(!ids.length){nextWave(run);return arrive()}
+  if(!ids.length){strip=null;nextWave(run);return arrive()}
   sound.speak('fork');
   choose('PICK A ROUTE FOR WAVES '+(run.wave+1)+'–'+(run.wave+3),ids.map(id=>[routes[id][0],routes[id][1]+'\n'+routes[id][2],id,false,['pod','shield','ghost'][id]]),id=>{
     pickRoute(run,id);nextWave(run);arrive();
@@ -88,8 +116,15 @@ function chart(){
 }
 function pickDesign(){
   const leaves=id=>'Replaces '+types[retired(run,id)].toLowerCase()+'s';
-  choose('WAVE 1 REWARD   /   ADD 1 SHIP TO THE REELS',[
-    ...designs.map(id=>[types[id],leaves(id)+'\n'+jobs[id],id,false,id]),
+  const best=run.fleet.slice(0,berths).reduce((a,s)=>might(s)>might(a)?s:a);
+  // What a spare of the new ship can do for the best ship of the fleet
+  const gives=id=>{
+    const part=partOf({type:id}),line=document.createElement('span'),image=(icon,name,elite)=>Object.assign(document.createElement('img'),{src:picture(icon,elite),alt:name});
+    line.append('Part for ',image(best.type,title(best),best.rank>1),' ',image(partIcons[part],parts[part].name),' '+parts[part].effect);
+    return line;
+  };
+  choose('REWARD   /   ADD 1 SHIP TO THE REELS',[
+    ...designs.map(id=>[types[id],leaves(id)+'\n'+jobs[id],id,false,id,gives(id)]),
     ['Standard reels','No change',null]
   ],id=>{
     const changed=draft(run,id);
@@ -99,7 +134,7 @@ function pickDesign(){
 }
 function ready(){
   sound.reset();sound.forecast(run);still();
-  phase='ready';b=null;struck=blocked=joins=null;held=[];news=award='';update();
+  phase='ready';b=null;struck=blocked=joins=null;held=[];signs={};news=award='';update();
 }
 // A press during a merge ends the animation. The upgrade choice comes before any other screen.
 function finishMerge(){
@@ -142,8 +177,10 @@ function manage(){
       return '<button data-slot="'+i+'" aria-pressed="'+(source===i||target===i)+'">'+
         '<span>'+(i+1)+' '+title(ship)+'</span><small><img class="stat" src="'+picture('shield')+'" alt="Armor">'+armor(ship)+
         marks.filter(note=>note.slot===i).map(note=>' <img class="stat" src="'+picture(note.icon)+'" alt="'+note.title+'">').join('')+
+        (ship.part?' <img class="stat" src="'+picture(partIcons[ship.part])+'" alt="">'+parts[ship.part].name:'')+
         (twins(ship)===2?' <span class="pair">2/3 to merge</span>':'')+'</small></button>';
     }).join('');
+    const part=other&&target<berths?partOf(chosen):0,worn=part&&ships.find(s=>s.part&&s!==chosen);
     const description=other?'':chosen?(upgrade(run,chosen)===undefined?jobs[chosen.type]:paths[chosen.type][upgrade(run,chosen)][1]):'Pick 2 ships to swap places.';
     const pages=Math.ceil((ships.length-6)/3);
     reservePage=Math.min(reservePage,Math.max(0,pages-1));
@@ -161,9 +198,10 @@ function manage(){
       (pages>0?'<div class="slots reserves"><b>RESERVE'+
         (pages>1?'<button id="more" aria-label="Next reserves, page '+(reservePage+1)+' of '+pages+'">'+(reservePage+1)+'/'+pages+' ›</button>':'')+
         '</b>'+slots(from,from+3)+'</div>':'')+
-      '<footer><small>'+(other?'Lose #'+(source+1)+' '+title(chosen)+' → #'+(target+1)+' +'+gain(chosen)+' XP':
+      '<footer><small>'+(other?'Spend '+title(chosen)+' #'+(source+1)+' on '+title(other)+' #'+(target+1):
         (chosen?.xp?'+'+chosen.xp+' XP · ':'')+description)+'</small>'+
-      (other?'<button id="feed" title="Damage multiplier +0.55 per XP before bonuses">Absorb</button>':'')+
+      (other?'<button id="feed" title="Damage multiplier +0.55 per XP before bonuses">Absorb<small>+'+gain(chosen)+' XP</small></button>':'')+
+      (part?'<button id="fit">Fit '+parts[part].name+'<small>'+parts[part].effect+(worn?'<br>'+title(worn)+' loses its '+parts[worn.part].name:'')+'</small></button>':'')+
       '<button id="swap" '+(!other?'disabled':'')+'>Swap</button></footer></div>'+
       '<section id="bonuses" hidden><p>Front takes fire first. Ships return next wave.</p>'+
       (order?'<p>'+orderLabel(order)+' · '+orderInfo(order,ships)[1]+'</p>':'')+
@@ -200,19 +238,20 @@ function manage(){
       refresh();panel.querySelector('[data-slot="'+i+'"]').focus();
       };
     });
-    function apply(fn){
+    function apply(fn,done='Fleet updated'){
       if(fn(run,source,target)){
-        source=null;target=null;news='Fleet updated';refresh();update();panel.querySelector('[data-slot]').focus();
+        source=null;target=null;news=done;refresh();update();panel.querySelector('[data-slot]').focus();
       }
     }
     panel.querySelector('#swap').onclick=()=>apply(swapShips);
     if(other)panel.querySelector('#feed').onclick=()=>apply(absorb);
+    if(part)panel.querySelector('#fit').onclick=()=>apply(fitPart,title(other)+' gets the '+parts[part].name+'   /   '+parts[part].effect);
   }
   refresh();
   panel.showModal();
 }
-let joins=null,escortFrom=0,escortAt=-1e6;
-let row=[0,1,2,4], held=[], phase='ready',used=false,spun=0, b=null, speed=1, elapsed=0, previous=0, news='', struck=null, blocked=null;
+let signs={},joins=null,escortFrom=0,escortAt=-1e6,turnedAt=-1e6;
+let row=[0,1,2,4], held=[], phase='ready',used=false,spun=0, b=null, speed=1, elapsed=0, previous=0, news='', struck=null, blocked=null, feat=null;
 // Shrinks a line that is wider than its place.
 function fit(str,x,y,size,max,color){text(str,x,y,Math.min(size,Math.floor(max/str.length/.601)),color)}
 function label(str,x,y,size,color,max){
@@ -262,14 +301,20 @@ function button(name,x,y,w,h,action){
   Object.assign(el.style,{left:x/16.72+'%',top:y/9.41+'%',width:w/16.72+'%',height:h/9.41+'%'});
   el.onclick=action;main.append(el);return el;
 }
-const picks=centers.map((x,i)=>button('Recruit '+(i+1),x-97,DECK+60,194,127,()=>{turn=false;preferred=i;update()}));
+const picks=centers.map((x,i)=>button('Recruit '+(i+1),x-97,DECK+60,194,127,()=>{turn=false;turnedAt=NEVER;preferred=i;if(towed!==null&&!canTow(towed)){towed=null;used=left()===0}update()}));
 const locks=centers.map((x,i)=>button('Hold '+(i+1),x-97,832,194,99,()=>hold(i)));
+// One symbol that TAKE leaves behind can wait for the next spin. The choice stays open until TAKE.
+const tows=centers.map((x,i)=>button('Tow '+(i+1),x-97,DECK+22,194,37,()=>{
+  towed=towed===i?null:i;used=towed!==null||left()===0;held=[];
+  sound.notes(towed===null?[440,294]:[294,440]);update();
+}));
+const canTow=i=>towing&&!suspended&&phase==='pick'&&run.spins>0&&left()>0&&!held.some(Boolean)&&row[i]!==5&&row[i]!==selection().type;
 // The red button always holds the next step.
 const action=button('Spin',1395,DECK+92,231,160,advance);
 // The FIGHT step fights early and keeps unused spins. After a run it retries the same seed.
 const chips=[[299,440],[759,294],[1073,294]],[fightX,chipWidth]=chips[1];
 const radar=button('Fight now',fightX,STEPS+4,chipWidth,50,aux);
-const guard=button('Send escort',8,484,232,86,()=>{turn=!turn;sound.notes(turn?[440,294]:[294,440]);update()});
+const guard=button('Send escort',8,484,232,86,()=>{turn=!turn;turnedAt=clock;sound.notes(turn?[440,294]:[294,440]);update()});
 function canTurn(){
   return (suspended?drill:run.wave>1)&&phase==='pick'&&run.escort==null&&selection().count>=2;
 }
@@ -354,6 +399,7 @@ function update(){
     el.disabled=!picking||used;el.ariaLabel='Hold '+(types[row[i]]||'Wild')+' '+(i+1);
     el.setAttribute('aria-pressed',String(!!held[i]));
   });
+  tows.forEach((el,i)=>{el.disabled=el.hidden=!canTow(i)||towed!==null&&towed!==i;el.ariaLabel='Tow '+(types[row[i]]||'Wild')+' '+(i+1);el.setAttribute('aria-pressed',String(towed===i))});
   guard.disabled=!canTurn();
   guard.classList.toggle('urge',canTurn()&&stalkerCover(run,null,turning()).includes('open'));
   guard.setAttribute('aria-pressed',String(turn));
@@ -381,13 +427,16 @@ function update(){
   if(special)output.textContent+=' '+special.title+'. '+special.hint+'.';
   if(['ready','pick'].includes(phase)&&stalkers(run))output.textContent+=' Stalkers: '+stalkers(run)+'. Only escorts stop them.';
   if(award)output.textContent+=' '+award+'.';
+  if(phase==='end'&&highlight(run))output.textContent+=' '+highlightText(highlight(run))+'.';
   guideControls();checkpoint();
 }
 function spin(again=false){
   if(!again){held=[];b=null}
-  const next=spinCost(run,again?row:[],held);
+  // A held reel keeps the name of the equipment that filled it.
+  signs=again?Object.fromEntries(Object.entries(signs).filter(([i])=>held[i])):{};
+  const next=spinCost(run,again?row:[],held,signs);
   if(!next)return;
-  turn=false;preferred=null;
+  turn=false;turnedAt=NEVER;preferred=towed=null;
   used=left()===0;
   sound.roll(held,reduced);row=next;phase='spin';spun=performance.now();update();
 }
@@ -410,14 +459,19 @@ function advance(){
     const sent=turn,trace=[],{type}=selection();
     const reels=row.map((v,i)=>v===type||v===5?i:-1).filter(i=>i>=0);
     if(sent)escortFrom=centers[row.lastIndexOf(type)];
+    if(towed!==null)tow(run,row,towed,type);
+    towed=null;
     const reward=recruit(run,row,row.indexOf(type),turn,trace);
     turn=false;
-    if(sent){escortAt=clock;reels.splice(reels.indexOf(row.lastIndexOf(type)),1);sound.speak('escort')}
+    if(sent){escortAt=turnedAt;reels.splice(reels.indexOf(row.lastIndexOf(type)),1);sound.speak('escort')}
     else sound.notes(reward.bonus?[294,370,440,587,880,1175]:[370,494]);
     news=(reward.bonus?'JACKPOT + '+starName().toUpperCase()+'   /   ':'')+(reward.count?'+':'')+groupName(reward,!reward.count)+
       (reward.upgrades.length?'   /   → '+reward.upgrades.join(', '):'');
     const spare=benched(run.fleet,trace);
-    if(spare)news+='   /   '+spare+' in reserve   /   Swap under FLEET';
+    if(spare){
+      const part=!run.fleet.some(s=>s.part)&&partOf(run.fleet.slice(berths).find(s=>partOf(s)&&trace.some(t=>t.ship===s)));
+      news+='   /   '+spare+' in reserve   /   '+(part?'Fit its '+parts[part].name:'Swap')+' under FLEET';
+    }
     phase='ready';held=[];
     if(drill)return deploy();
     showJoin(trace.map((t,i)=>({...t,x:centers[reels[i]]??872})));
@@ -525,6 +579,24 @@ function drawEnemies(list){
     }
     drawSpecialist(enemies);
 }
+// The fitted part. A battle hides it once it is spent.
+function drawWarhead(x,y){
+  box(x-27,y-6,36,12,p.shade);box(x-24,y-3,24,6,p.paper);box(x,y-3,9,6,p.danger);
+  box(x-27,y-9,9,18,p.amber);box(x-39,y-3,12,6,p.amber);
+}
+function drawPart(part,x,y){part===1?drawWarhead(x+12,y+30):drawGlass(x+62,y,1)}
+// What the part did, in words above the spot
+function drawFeat(now){
+  if(!feat||feat.b!==b||now-feat.at>1700)return;
+  const {part,ship,count,x,y}=feat,lifted=Math.round(Math.min(1,(now-feat.at)/300)*14);
+  if(part===2)return text('PLATE STOPS '+count,ship.x+30,rise(ship.y)-58-lifted,26,p.ice);
+  // Between the two fleets, with a line to the blast
+  const at=872,top=Math.max(130,Math.min(rise(y),540))-lifted;
+  c.strokeStyle=p.amber;c.lineWidth=3;c.beginPath();c.moveTo(at+140,top+14);c.lineTo(Math.max(at+150,x-60),rise(y));c.stroke();
+  box(at-140,top-28,280,78,'#090d24e6');box(at-140,top-28,280,3,p.amber);
+  fit(title(ship).toUpperCase()+' WARHEAD',at,top+2,22,262,p.amber);
+  fit(count+(count===1?' ENEMY HIT':' ENEMIES HIT'),at,top+36,32,262,p.paper);
+}
 let crowded=false;
 const turning=()=>turn?selection().count===3?2:1:0;
 // Pods land before the stalkers, so a ship that a pod disables does not count.
@@ -564,6 +636,32 @@ function escortNote(){
   if(phase!=='pick'&&run.spins||phase==='spin')return ['SEND ESCORT','Spin 2 of a kind','#8b93b8'];
   return ['NO ESCORT',offers(run)[3].available?'Buy a spin in SHOP':'No spins left',p.danger];
 }
+// The flight of the escort before the order is final. SEND ESCORT and UNDO ESCORT move the ship back and forth.
+function drawFlight(){
+  const pick=selection(),from={x:centers[row.lastIndexOf(pick.type)],y:DECK},to={x:142,y:rise(147)};
+  const open=stalkerCover(run,null,0).includes('open'),gone=reduced?1:Math.min(1,(clock-turnedAt)/520);
+  if(open){
+    // Corners around the threatened tug
+    const safe=turn&&stalkerCover(run,null,turning()).every(s=>s==='covered'),beat=reduced||safe?0:Math.round(4*Math.sin(clock/160));
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+      const x=122+sx*(126+beat),y=MIDDLE+sy*(66+beat),color=safe?p.mint:p.danger;
+      box(sx<0?x:x-27,sy<0?y:y-6,27,6,color);box(sx<0?x:x-6,sy<0?y:y-27,6,27,color);
+    }
+  }
+  if(!canTurn()||!open&&!turn&&gone===1)return;
+  const far=Math.hypot(to.x-from.x,to.y-from.y),move=reduced?0:clock/900*42%42;
+  for(let d=20+move;d<far-60;d+=42){
+    const t=d/far;
+    box(grid(from.x+(to.x-from.x)*t),grid(from.y+(to.y-from.y)*t),9,6,turn?p.mint:p.amber);
+  }
+  const near=turn?ease(gone):1-ease(gone);
+  if(!near)return;
+  c.save();c.translate(Math.round(from.x+(to.x-from.x)*near),Math.round(from.y+(to.y-from.y)*near));c.scale(-1,1);ship(pick.type,0,0,6);c.restore();
+  if(pick.count===3){
+    // The bonus ship leaves the offer and joins the escort.
+    c.save();c.translate(Math.round(1013+(142-1013)*near),Math.round(214+(101-214)*near));c.scale(-1,1);ship(starOf(run),0,0,5);c.restore();
+  }
+}
 function drawGuard(){
   const note=escortNote();
   if(!note)return;
@@ -601,7 +699,7 @@ function orderInfo(order,ships,pod){
   }
   if(order.name==='Ram'){
     // The boss fires once before it rams
-    const {damage}=volley(left,[{hp:1,boss:true}],1),safe=marked.armor>damage;
+    const {damage}=volley(left,[{hp:1,boss:true}],1),safe=marked.plate||marked.armor>damage;
     return [safe,'If #1 falls · +80% speed',safe?'Slot 1 holds':lost||'Slot 1 needs '+(damage+1)+' armor'];
   }
 }
@@ -640,6 +738,8 @@ const symbols={
   spin:[30,33,65,67,71,34,28],
   heart:[54,127,127,127,62,28,8],
   hit:[9,42,28,127,28,42,72],
+  warhead:[8,28,28,28,28,62,42],
+  plate:[24,12,6,6,6,12,24],
   mine:[8,42,28,127,28,42,8],
   star:[8,8,127,62,28,54,99],
   bolt:[14,28,56,126,28,24,16],
@@ -667,6 +767,7 @@ function joining(){
   }
   return joins=null;
 }
+const partIcons=[,'warhead','plate'];
 const bench=i=>392+i*66;
 const berth=(ship,fleet)=>{
   const i=fleet.indexOf(ship);
@@ -778,7 +879,30 @@ function forecastNotes(view){
   else if(attacker.armored&&!order)notes.push({safe:breacher,icon:'shield',title:'ARMORED',hint:breacher?'Breacher helps':'Bombers, frigates'});
   return notes.slice(0,3);
 }
+function highlightText({type,rank,count,part}){
+  const name=title({type,rank});
+  return part===0?types[type]+' escort · saved the convoy in wave '+count:
+    part===1?name+' · warhead · '+count+(count===1?' enemy':' enemies')+' hit in 1 shot':name+' · shield plate · blocked '+count+' damage';
+}
 function recap(){
+  const {stats,rows}=report(),best=phase==='end'&&highlight(run),low=run.hull?0:-60;
+  if(best)rows.unshift([highlightText(best),p.amber]);
+  box(790,210,760,154+low+48*rows.length,'#090d24f5');
+  box(790,210,760,4,p.ice);
+  text(run.hull?run.wave===waveCount?'CONVOY SAVED':'WAVE '+run.wave+' CLEAR':'CONVOY LOST',1170,262,34,run.hull?p.ice:p.danger);
+  stats.forEach(([icon,words,color],i)=>{
+    const x=1170+(i-(stats.length-1)/2)*(stats.length>2?230:320);
+    glyph(icon,x-(words.length>4?86:44),318,color);
+    text(words,x+(words.length>4?18:14),328,28,color);
+  });
+  rows.forEach(([words,color],i)=>{
+    const y=384+low+44*i,hero=best&&!i;
+    if(hero)portrait(best.type,848,y-8,2,best.rank>1);
+    fit(words,hero?1210:1170,y,24,hero?640:725,color);
+  });
+}
+// The numbers and notes of the last battle
+function report(){
   const kept=run.hull&&!b.damage&&run.wave<waveCount?b.banked||0:0;
   const stats=run.hull?[
     ['heart',b.damage?'−'+b.damage:'No damage',b.damage?p.danger:p.mint],
@@ -790,23 +914,15 @@ function recap(){
   if(b.salvage!==undefined)details.push(types[b.salvage]+' joins');
   if(b.stolen)details.push('Thief took '+b.stolen+' CR');
   if(phase==='end')details.push('Wave '+run.wave,run.kills+' kills','Seed '+run.seed);
-  const low=run.hull?0:-60,rows=[];
-  if(details.length)rows.push([details.join(' · '),24,p.paper]);
+  const rows=[];
+  if(details.length)rows.push([details.join(' · '),p.paper]);
   if(b.stalkerHits){
     const many=b.stalkerHits>1;
     rows.push([(many?b.stalkerHits+' stalkers':'A stalker')+' hit for '+b.breaches.Stalker+'. '+
-      (b.prevented?'Each escort stops 1 hit.':'SEND ESCORT stops '+(many?'them.':'it.')),24,p.amber]);
+      (b.prevented?'Each escort stops 1 hit.':'SEND ESCORT stops '+(many?'them.':'it.')),p.amber]);
   }
-  if(award)rows.push([award,22,p.amber]);
-  box(790,210,760,154+low+48*rows.length,'#090d24f5');
-  box(790,210,760,4,p.ice);
-  text(run.hull?run.wave===waveCount?'CONVOY SAVED':'WAVE '+run.wave+' CLEAR':'CONVOY LOST',1170,262,34,run.hull?p.ice:p.danger);
-  stats.forEach(([icon,words,color],i)=>{
-    const x=1170+(i-(stats.length-1)/2)*(stats.length>2?230:320);
-    glyph(icon,x-(words.length>4?86:44),318,color);
-    text(words,x+(words.length>4?18:14),328,28,color);
-  });
-  rows.forEach(([words,size,color],i)=>fit(words,1170,384+low+44*i,size,725,color));
+  if(award)rows.push([award,p.amber]);
+  return {stats,rows};
 }
 function field(now){
   const [dx,dy]=shake(now),push=surge(),wrecked=b?.fx.find(f=>f.body===6),lost=b?.done&&!run.hull&&!suspended;
@@ -842,6 +958,7 @@ function field(now){
     }
     text(backup?'2 ESCORTS':'1 ESCORT',142,226,21,p.mint);
   }
+  if(phase==='pick')drawFlight();
   const met=b&&blocked?now-blocked.at:Infinity;
   if(met<1300)text('BLOCKED'+(blocked.count>1?' ×'+blocked.count:''),244,122-Math.round(Math.min(1,met/300)*14),28,p.mint);
   c.restore();
@@ -857,6 +974,7 @@ function field(now){
     }
     trail(pos.x,pos.y,push);
     ship(s.type,pos.x,pos.y,5+s.rank);
+    if(b?s.warhead||s.plate:s.part)drawPart(s.part,pos.x,pos.y);
     if(b){
       box(pos.x-40,pos.y+48,80,6,p.shade);
       box(pos.x-40,pos.y+48,80*s.armor/armor(s),6,p.mint);
@@ -888,7 +1006,7 @@ function field(now){
     const drones=b.shots.reduce((n,s)=>n+(s.type===4),0);
     crowded=drones>(crowded?45:75);
     for(const s of b.shots){
-      if(s.type===4){
+      if(s.type===4&&!s.warhead){
         // Drones keep the spread of their launch. A big swarm shows one in four, picked by launch time.
         if(crowded&&((b.tick-s.age)*3+Math.round(s.offset/25))%4)continue;
         ship(0,s.x+s.offset*.45+Math.sin(s.age*.4+s.offset)*5,rise(s.y),2);
@@ -896,10 +1014,13 @@ function field(now){
       else {
         const a=Math.atan2(rise(s.target.y)-rise(s.y),s.target.x-s.x);
         c.save();c.translate(s.x,rise(s.y));c.rotate(a);
-        box(-30,-3,31,6,colors[s.type]);box(-13,-1,18,3,'white');c.restore();
+        if(s.warhead)drawWarhead(0,0);
+        else{box(-30,-3,31,6,colors[s.type]);box(-13,-1,18,3,'white')}
+        c.restore();
       }
     }
     for(const f of b.fx)explosion(lift(f));
+    drawFeat(now);
     c.restore();
   }else{
     c.restore();
@@ -909,7 +1030,7 @@ function field(now){
     drawOffer();if(!join)drawNews();
     heading();introduce(now);
   }
-  if(b?.done&&!drill&&resultShown()){
+  if(b?.done&&!drill&&resultShown()&&(phase==='end'||phase==='report'&&!choiceNext())){
     c.save();c.translate(Math.round((1-resultShown())*980),35);recap();c.restore();
   }
   box(0,0,1672,62,p.space);
@@ -951,6 +1072,26 @@ function drawSteps(){
     text((i+1)+' '+(open?name+' NOW +'+bonus+' CR':name),x+wide/2,STEPS+38,25,on?p.space:open?p.amber:'#8b93b8');
   });
 }
+// The cable runs from the towed symbol to the first reel, where the ship waits for the next spin.
+function drawTow(){
+  const y=DECK+43,first=centers[0];
+  if(phase==='pick')centers.forEach((x,i)=>{
+    if(!canTow(i)||towed!==null&&towed!==i)return;
+    const on=towed===i;
+    box(x-60,y-15,120,29,on?p.mint:p.shade);if(!on)box(x-60,y+12,120,3,p.mint);
+    text(on?'UNDO':'TOW',x,y+7,21,on?p.space:p.mint);
+  });
+  const waiting=phase==='pick'?towed===null?null:row[towed]:phase==='ready'?run.tow:null;
+  if(waiting==null)return;
+  if(phase==='pick'&&towed)for(let x=first+100,end=centers[towed]-66;x<end;x+=21){
+    const step=reduced?0:clock/50%21;
+    if(x+step<end)box(grid(x+step),y-3,12,6,p.mint);
+  }
+  const wide=towed===0?0:196;
+  if(!wide)return;
+  box(first-98,y-17,wide,33,p.shade);box(first-98,y+13,wide,3,p.mint);
+  portrait(waiting,first-66,y-2,1);text('NEXT SPIN',first+26,y+6,21,p.mint);
+}
 // The reel window shows one ship at a time.
 function reels(now){
   const top=DECK+61,tall=125;
@@ -958,7 +1099,7 @@ function reels(now){
   const diverted=turn?row.lastIndexOf(reward.type):-1;
   box(533,DECK+32,530,21,'#221e23');
   centers.forEach((x,i)=>{
-    const moving=phase==='spin'&&!held[i];
+    const moving=phase==='spin'&&!held[i]&&signs[i]!=='tow';
     const shift=moving&&!reduced?Math.max(0,1-(now-spun)/(440+i*155))**2*9:0;
     c.save();c.beginPath();c.roundRect(x-96,top,192,tall,16);c.clip();
     for(let j=Math.floor(shift)-1;j<=Math.floor(shift)+2;j++){
@@ -982,11 +1123,15 @@ function reels(now){
     if(idle||picking&&(again?!held[i]:!chosen)){
       c.save();c.beginPath();c.roundRect(x-96,top,192,tall,16);c.clip();box(x-96,top,192,tall,'#1b0f0a8c');c.restore();
     }
-    if(picking&&!again&&!open&&chosen&&i!==diverted){box(x-53,DECK+35,106,14,p.amber);box(x-45,DECK+39,90,4,'white')}
+    const sign=picking&&signs[i],lights=picking&&!again&&!open&&chosen&&signs[3]===2;
+    if(lights){c.strokeStyle=p.amber;c.lineWidth=7;c.beginPath();c.roundRect(x-94,top+2,188,tall-4,14);c.stroke()}
+    if(sign){box(x-92,DECK+31,184,24,p.shade);fit(sign==='tow'?'TOWED':gear(run,sign)[0].toUpperCase(),x,DECK+50,21,176,p.amber)}
+    else if(picking&&!again&&!open&&chosen&&i!==diverted){box(x-53,DECK+35,106,14,p.amber);box(x-45,DECK+39,90,4,'white')}
     const locked=held[i]&&(picking||phase==='spin');
     box(x-63,866,126,39,locked?p.amber:'#f6deb7');
     text(locked?'HELD':picking&&!used&&!lastPick()?'HOLD '+(i+1):'—',x,894,22,p.space);
   });
+  drawTow();
   drawRadar();
   box(1415,DECK+130,188,70,'#ac2124');
   fit({choice:'PICK',ready:run.spins?'SPIN':'FIGHT',pick:respinning()?'RESPIN':alone(reward)?'SKIP':'TAKE',spin:'···',battle:'···',report:'NEXT',end:'NEW RUN'}[phase],1509,DECK+180,42,184);
@@ -998,12 +1143,13 @@ function draw(now){
   if(phase==='spin'&&!menu.open&&now-spun>(reduced?40:915)){phase='pick';held=[];update()}
   if(phase==='ready'&&!frozen()&&!joining()&&!arriving())promote();
   if(phase==='battle'&&!mixer.open&&!menu.open){
-    const before={tick:b.tick,damage:b.damage,prevented:b.prevented,resolved:!!b.order?.result};
+    const before={tick:b.tick,damage:b.damage,prevented:b.prevented,resolved:!!b.order?.result,part:b.part};
     elapsed+=Math.min(150,now-previous)*speed*pace();
     while(elapsed>=1000/30&&!b.done){tick(run,b);elapsed-=1000/30}
     // Hits or blocks that land close together show their total
     if(b.damage>before.damage)struck={at:now,loss:b.damage-before.damage+(struck&&now-struck.at<1300?struck.loss:0)};
     if(b.prevented>before.prevented)blocked={at:now,count:blocked&&now-blocked.at<1300?blocked.count+1:1};
+    if(b.part!==before.part)feat={...b.part,b,at:now};
     if(b.tick!==before.tick)sound.combatFrame(b,before);
     if(b.done){
       endedAt=clock;
@@ -1033,6 +1179,7 @@ function draw(now){
       return true;
     });
   }
+  if(phase==='report'&&choiceNext()&&!frozen()&&resultShown()===1)between();
   previous=now;
   c.drawImage(art,0,DECK);
   c.save();c.beginPath();c.rect(0,0,1672,DECK);c.clip();field(now);c.restore();

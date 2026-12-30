@@ -39,6 +39,13 @@ dialog .scene{display:block;width:100%;image-rendering:pixelated;border:2px soli
 dialog .option span:first-child:not(:last-child){color:#ff9a8d}
 dialog .option span+span{color:#64ffad}
 dialog{max-height:83dvh;overflow:auto}
+.report{display:flex;flex-wrap:wrap;gap:.3cqw 2.4cqw;align-items:center;background:#0d1826;margin:-.4cqw 0 1.2cqw;padding:.8cqw 1.2cqw}
+.report b{color:#6adaff;margin-right:auto}
+.report img{width:1.5cqw;height:1.5cqw;image-rendering:pixelated;margin-right:.6cqw;vertical-align:-.2cqw}
+.report small{flex-basis:100%}
+dialog .option span:nth-child(3){color:#ffbf45}
+dialog .option span img{width:auto;height:1.7cqw;vertical-align:-.45cqw;image-rendering:pixelated}
+dialog .report~.option{padding:.8cqw 1.45cqw;margin:.7cqw 0}
 dialog header,dialog .slots{display:flex;align-items:center;justify-content:space-between;gap:.6cqw}
 dialog .slots{display:grid;grid-template-columns:7cqw repeat(3,minmax(0,1fr));margin:1cqw 0}
 dialog .slots b{grid-row:1;align-self:start;color:#ffbf45;font-size:1.35cqw}
@@ -55,7 +62,10 @@ dialog footer{gap:1cqw}
 dialog header h2{margin:0}
 dialog header small{flex:1;text-align:center}
 #roster footer small{flex:1}
-#feed{background:#20354b}
+dialog .slots [aria-pressed=true] .stat{filter:brightness(.15)}
+#roster footer button small{display:block;color:#fff0cd}
+#feed,#fit{background:#20354b}
+#fit{border-color:#ffbf45}
 #captains .option{margin:.55cqw 0;padding:.75cqw 1cqw;gap:1cqw}
 #captains .option i{display:flex;flex:none;width:12cqw;gap:.4cqw}
 #captains .option img{width:3.6cqw;height:3.3cqw;object-fit:contain;image-rendering:pixelated}

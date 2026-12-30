@@ -8,7 +8,8 @@ function firstVisit(){
 const canLearn=()=>['ready','pick','report','end'].includes(phase);
 function beginLesson(escort=false){
   if(suspended||panel.open||!canLearn())return;
-  suspended={run,row,held,preferred,turn,phase,b,used,news,speed};
+  suspended={run,row,held,preferred,turn,phase,b,used,news,speed,signs,towed};
+  signs={};towed=null;
   if(escort)return startPractice();
   turn=toured=false;run=start(lessonSeed);
   row=[0,1,2,4];preferred=0;used=false;speed=1;
@@ -18,7 +19,7 @@ function leaveLesson(){
   sound.reset();
   if(!suspended)return;
   if(panel.open)panel.close();
-  ({run,row,held,preferred,turn,phase,b,used,news,speed}=suspended);
+  ({run,row,held,preferred,turn,phase,b,used,news,speed,signs,towed}=suspended);
   suspended=drill=joins=null;
   try{localStorage.setItem(guideKey,'seen')}catch{}
   update();
@@ -73,7 +74,6 @@ function lessonStep(){
     return [locks[loose],held.some(Boolean)?'HOLD this Fighter too.':'HOLD keeps a ship in place. HOLD this Fighter.'];
   }
   if(phase==='battle')return [null,b.tick<45?'Ships fight on their own. The front row takes the hits.':'Enemies that reach your tug cost HULL.'];
-  if(phase==='report')return [action,'Every win pays credits. Press NEXT.'];
   return [null,''];
 }
 // The fleet and shop screens are steps of the tutorial. Closing one leads to the next step.

@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {start,battle,tick,options,equipment,threat,dockPreview,specialistAt}=require('./fleet');
+const {start,spinCost,battle,tick,options,equipment,threat,dockPreview,specialistAt}=require('./fleet');
 const [breacher,chain,bounty,comms]=[8,9,10,11];
 // A battle whose fleet holds fire, with one shot at the first enemy
 function shoot(type,perks,enemy={},over={}){
@@ -59,4 +59,29 @@ test('equipment is offered only when some ship can use it',()=>{
   assert.ok(!seen({design:8,fleet}).has(4));
   assert.ok(!seen({design:9,fleet}).has(chain));
   assert.ok(seen({design:9,fleet:[{type:0,rank:1}]}).has(chain));
+});
+test('the first offer of a run always changes the reels',()=>{
+  for(const captain of [0,1,2,3])for(let seed=0;seed<200;seed++){
+    const run=Object.assign(start(seed,captain),{wave:2}),ids=options(run);
+    assert.equal(new Set(ids).size,3);
+    assert.ok(ids.some(i=>[2,3,5].includes(i)));
+    assert.ok(!ids.some(i=>run.perks.includes(i)));
+  }
+});
+test('a spin names the reels that equipment changed',()=>{
+  const run=start(3);run.perks=[2,3];
+  let signs={};
+  const row=spinCost(run,[],[],signs);
+  assert.deepEqual([row[3],signs],[5,{3:2}]);
+  spinCost(run,row,[true,false,false,true],signs={});
+  assert.deepEqual(signs,{});
+  spinCost(run,row,[true,false,false,true],signs={});
+  assert.deepEqual(signs,{1:3,2:3});
+  let called=0;
+  for(let seed=0;seed<60;seed++){
+    const next=start(seed);next.perks=[5];
+    const drawn=spinCost(next,[],[],signs={});
+    for(const i in signs){assert.equal(signs[i],5);assert.equal(drawn[i],4);called++}
+  }
+  assert.ok(called>20);
 });

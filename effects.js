@@ -35,13 +35,14 @@ function resultShown(){
   if(reduced)return 1;
   return ease((clock-endedAt-(b.finale?2400:450))/240);
 }
-// A dying boss slows the battle for a moment.
-const pace=()=>!reduced&&b.fx.some(f=>f.size===3&&f.age>BLAST-7&&f.age<BLAST+5)?.4:1;
+// A dying boss or a warhead slows the battle for a moment.
+const pace=()=>!reduced&&b.fx.some(f=>f.size===3&&f.age>BLAST-7&&f.age<BLAST+5||f.reach&&f.age<9)?.4:1;
 function shake(now){
   if(reduced||!b)return [0,0];
   let force=0;
   for(const f of b.fx){
     if(f.size===3)force=Math.max(force,f.age<BLAST?2:15*(1-(f.age-BLAST)/18));
+    else if(f.reach)force=Math.max(force,7*(1-f.age/9));
     else if(f.size===2&&f.x<700)force=Math.max(force,8*(1-f.age/9));
   }
   return [Math.round(Math.sin(now/15)*force),Math.round(Math.cos(now/11)*force*.6)];
@@ -102,6 +103,10 @@ function shatter(f,age,life,scale,cols,rows,reach){
 }
 function explosion(f){
   const seed=Math.round(f.x*3+f.y);
+  if(f.reach){
+    ring(f.x,f.y,f.reach*ease(f.age/9),f.reach*1.1*ease(f.age/9),p.amber,f.age/f.life,6);
+    return blast(f.x,f.y,f.age,f.life,f.reach*.8,40,f.color,seed);
+  }
   if(f.size===3){
     if(f.age<BLAST){
       const jolt=reduced?0:Math.round(Math.sin(f.age*2.4)*3);

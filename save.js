@@ -15,7 +15,11 @@ function runStore(storage){
       if(!int(r.seed,0xffffffff)||!int(r.hull,12)||!r.hull||!int(r.wave,9)||!r.wave)return;
       if(!['credits','kills','draws','jackpots','spins','rerolls'].every(k=>int(r[k])))return;
       if(!Array.isArray(r.fleet)||!r.fleet.length||r.fleet.length>100)return;
-      if(!r.fleet.every(s=>ship(s.type)&&int(s.rank,10)&&s.rank>0&&int(s.xp??0)))return;
+      if(!r.fleet.every(s=>ship(s.type)&&int(s.rank,10)&&s.rank>0&&int(s.xp??0)&&[undefined,1,2].includes(s.part)))return;
+      if(r.tow!=null&&!ship(r.tow))return;
+      // Saves from before parts have no results.
+      r.feats??={};
+      if(Array.isArray(r.feats)||typeof r.feats!=='object'||!Object.entries(r.feats).every(([k,f])=>/^[012]$/.test(k)&&f&&ship(f.type)&&int(f.rank,10)&&f.rank&&int(f.count)))return;
       if(!list(r.perks,11)||!list(r.stock,4)||!r.branches||typeof r.branches!=='object')return;
       if(!Object.entries(r.branches).every(([k,v])=>/^[0-46-9]$/.test(k)&&ship(+k)&&int(v,1)))return;
       if(![r.bias,r.escort].every(v=>v===null||ship(v)))return;

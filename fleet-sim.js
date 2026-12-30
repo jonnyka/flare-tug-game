@@ -1,4 +1,4 @@
-const {types,designs,draft,captains,challenges,equipment,paths,start,spinCost,nextWave,recruit,options,prize,battle,tick,absorb,buy,swapShips,stalkers,specialists,specialistAt,threat,afterPod,routeChoices,pickRoute,events,eventAt,deals,settle}=require('./fleet');
+const {types,designs,draft,captains,challenges,equipment,paths,start,spinCost,nextWave,recruit,options,prize,battle,tick,absorb,partOf,fitPart,tow,buy,swapShips,stalkers,specialists,specialistAt,threat,afterPod,routeChoices,pickRoute,events,eventAt,deals,settle}=require('./fleet');
 // Ground a blackout with an engineer, screen boarding pods with a frigate and lead with armor.
 function arrange(run,plan={}){
   const active=()=>run.fleet.slice(0,6);
@@ -35,6 +35,13 @@ function arrange(run,plan={}){
 function resolveWave(run,strategy,plan={}){
   if(strategy!=='idle'){
     while(run.fleet.length>6){
+      // Fit the wanted part to the strongest active ship before spares turn into XP.
+      const spare=plan.part&&!run.fleet.some(s=>s.part)?run.fleet.findIndex((s,i)=>i>=6&&s.rank===1&&partOf(s)===plan.part):-1;
+      if(spare>=0){
+        const power=run.fleet.slice(0,6).map((s,i)=>i===spare?-1:4**s.rank+(s.xp||0));
+        fitPart(run,spare,power.indexOf(Math.max(...power)));
+        continue;
+      }
       if(run.fleet.some(s=>s.type===plan.focus)){
         // Feed the least useful ship to the best ship of the chosen type.
         const worth=run.fleet.map(s=>100*(s.type===plan.focus)+5*(s.type===4)+10*s.rank+(s.xp||0));
@@ -60,6 +67,8 @@ function resolveWave(run,strategy,plan={}){
 // plan.deals maps an event to the deal the bot takes. The bot moves on from every other event.
 // plan.design is the design the bot picks after wave 1. Without it the bot keeps the standard reels.
 // plan.challenge plays a challenge, which sets its own captain, danger and seed.
+// plan.part is the part the bot fits once: 1 for a warhead and 2 for a shield plate.
+// plan.tow is the size of a match from which the bot tows a ship instead of using its respin.
 // plan.spend makes the bot buy a spin and a ship with spare credits from wave 6 on.
 // Equipment ids for each captain, from the largest to the smallest win rate gain in the equipment report
 const taste=[[0,5,2,10,7,3,9,1,11,8,6,4],[5,0,9,10,3,7,2,11,8,6,4,1],[5,10,2,7,3,9,11,8,0,4,6,1],[5,4,10,7,2,3,0,11,8,9,6,1]];
@@ -83,6 +92,12 @@ function simulate(seed,strategy='manage',observe,plan={}){
       for(let next=row;next;){
         row=next;
         const keep=best();
+        // Tow a ship that brings a pair of its kind closer to a merge once the roll already holds enough.
+        if(plan.tow&&prize(row,row.indexOf(keep)).count>=plan.tow){
+          const own=type=>run.fleet.filter(s=>s.type===type&&s.rank===1).length;
+          const loose=row.map((v,i)=>i).filter(i=>row[i]!==5&&row[i]!==keep).sort((a,b)=>own(row[b])%3-own(row[a])%3);
+          if(loose.length&&tow(run,row,loose[0],keep))break;
+        }
         next=spinCost(run,row,row.map(v=>v===keep||v===5));
       }
       const index=row.indexOf(best());
@@ -129,6 +144,22 @@ if(require.main===module){
   const only=process.argv[2];
   if(!only||only==='modes')for(const mode of ['idle','manage','bank'])report(mode,mode);
   if(!only||only==='escort')report('manage, never escorts','manage',{escort:false});
+  // Same seeds with every spare turned into XP and with one spare fitted as a part
+  if(!only||only==='parts')for(const captain of [0,1,2,3])for(const danger of [1,3]){
+    const cells=[undefined,1,2].map(part=>{
+      const runs=Array.from({length:seeds},(_,seed)=>simulate(seed,'manage',null,{captain,danger,part}).run);
+      return (100*runs.filter(r=>r.hull).length/seeds).toFixed(0)+'% wins, hull '+(runs.reduce((n,r)=>n+r.hull,0)/seeds).toFixed(1);
+    });
+    console.log((captains[captain].name+', danger '+danger).padEnd(28),'XP only',cells[0],' warhead',cells[1],' plate',cells[2]);
+  }
+  // The tow prototype against a bot that only respins. The number is the match size from which the bot tows.
+  if(!only||only==='tow')for(const captain of [0,1,2,3]){
+    const cells=[undefined,2,3].map(size=>{
+      const runs=Array.from({length:seeds},(_,seed)=>simulate(seed,'manage',null,{captain,danger:3,tow:size}).run);
+      return (100*runs.filter(r=>r.hull).length/seeds).toFixed(0)+'% wins, hull '+(runs.reduce((n,r)=>n+r.hull,0)/seeds).toFixed(1);
+    });
+    console.log((captains[captain].name+', danger 3').padEnd(28),'respin only',cells[0],' tow from a pair',cells[1],' tow from a triple',cells[2]);
+  }
   if(!only||only==='routes')for(const first of [0,1,2])for(const second of [0,1,2])if(first!==second){
     report('routes '+first+' then '+second,'manage',{routes:[first,second]});
   }
