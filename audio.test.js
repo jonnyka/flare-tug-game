@@ -5,8 +5,8 @@ const vm=require('node:vm');
 const {stalkers,skiffDue}=require('./fleet');
 
 function harness(){
-  const handlers={},storage=new Map(),plays=[];
-  const param=()=>({setTargetAtTime(v){this.value=v}});
+  const handlers={},storage=new Map(),plays=[],tones=[];
+  const param=()=>({setTargetAtTime(v){this.value=v},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
   function node(){
     return {gain:param(),frequency:param(),threshold:param(),ratio:param(),knee:param(),
       connect(to){return to}};
@@ -17,6 +17,10 @@ function harness(){
     createBiquadFilter=node;
     createDynamicsCompressor=node;
     decodeAudioData(data){return Promise.resolve(Buffer.from(data).toString())}
+    createOscillator(){
+      const osc={...node(),start(){tones.push(osc.frequency.value)},stop(){}};
+      return osc;
+    }
     createBufferSource(){
       return {...node(),playbackRate:param(),start(){plays.push(this.buffer)},stop(){}};
     }
@@ -31,7 +35,7 @@ function harness(){
     document:{addEventListener(key,fn){handlers[key]=fn}},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
   const sound=vm.runInNewContext(fs.readFileSync('audio.js','utf8')+'\nsound',env);
-  return {sound,plays,unlock:handlers.click};
+  return {sound,plays,tones,unlock:handlers.click};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -60,4 +64,13 @@ test('launch cancels a stale warning and mute suppresses speech',async()=>{
   sound.set('muted',false);
   sound.speak('breach');
   assert.deepEqual(plays,['orbit','breach']);
+});
+test('each merge of a chain sounds higher, up to an octave',()=>{
+  const {sound,tones,unlock}=harness();
+  unlock();
+  const merge=(before,count)=>{tones.length=0;sound.merge(before,count);return tones.map(Math.round)};
+  assert.deepEqual(merge(0,1),[587,880,1175]);
+  assert.deepEqual(merge(0,2),[...merge(0,1),...merge(1,1)]);
+  const firsts=[0,1,2,3,4,5,6].map(before=>merge(before,1)[0]);
+  assert.deepEqual(firsts,[587,659,740,880,987,1174,1174]);
 });

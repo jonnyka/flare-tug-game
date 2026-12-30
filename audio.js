@@ -109,6 +109,12 @@ const sound=(()=>{
       osc.connect(amp).connect(bus.effects);osc.start(t);osc.stop(t+length+.005);
     });
   }
+  // Every merge in a TAKE sounds higher than the one before it. After six the pitch stays.
+  const climb=[0,2,4,7,9,12];
+  function merge(before,count){
+    const steps=Array.from({length:count},(_,i)=>2**(climb[Math.min(before+i,climb.length-1)]/12));
+    notes(steps.flatMap(up=>[587,880,1175].map(hz=>hz*up)),.06,.2);
+  }
   function roll(held,fast){
     notes([147,220],.04,.09);
     if(!loading)return;
@@ -152,5 +158,5 @@ const sound=(()=>{
     if(document.hidden)ctx.suspend().catch(()=>{});
     else unlock();
   });
-  return {levels,set,forecast,launch,roll,notes,combatFrame,jump,alarm,rupture,hush,finish,reset,speak};
+  return {levels,set,forecast,launch,roll,notes,merge,combatFrame,jump,alarm,rupture,hush,finish,reset,speak};
 })();

@@ -398,6 +398,8 @@ async function effectCheck(browser){
  const errors=[];page.on('pageerror',err=>errors.push(String(err)));
  await page.clock.install();
  await page.goto(url);await page.getByRole('button',{name:'Skip tutorial'}).click();
+ // Only runFor moves the clock from here, so a slow machine cannot skip a step.
+ await page.clock.pauseAt(new Date(Date.now()+3000));
  await page.evaluate(()=>{
   if(menu.open)menu.close();
   run=Object.assign(start(21),{wave:3,spins:2,hull:12,branches:{0:0},fleet:Array.from({length:6},()=>({type:0,rank:3}))});
@@ -431,6 +433,15 @@ async function effectCheck(browser){
   await page.keyboard.press(key);
   assert.deepEqual(await page.evaluate(()=>[phase,panel.open,joins]),['choice',true,null]);
  }
+ // One Fighter merges twice, then the bonus Carrier merges. Each merge sounds once and continues the climb.
+ await page.evaluate(()=>{
+  if(panel.open)panel.close();
+  assign(start(5));run.branches={0:0,4:0};run.fleet=[[0,1],[0,1],[0,2],[0,2],[4,1],[4,1]].map(([type,rank])=>({type,rank}));ready();
+  row=[0,0,0,2];held=[];preferred=null;phase='pick';update();
+  window.chimes=[];const merge=sound.merge;sound.merge=(...args)=>{chimes.push(args);merge(...args)};
+ });
+ await page.keyboard.press('Space');await page.clock.runFor(4500);
+ assert.deepEqual(await page.evaluate(()=>[chimes,joining()]),[[[0,2],[2,1]],null]);
  assert.deepEqual(errors,[]);
 }
 async function campaign(browser,input){

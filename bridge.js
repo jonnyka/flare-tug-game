@@ -785,7 +785,11 @@ function drawJoin(join){
     ship(made.type,x,y,6);
     return;
   }
-  if(joins.rung<join.i){joins.rung=join.i;sound.notes([587,880,1175],.06,.2)}
+  if(joins.rung<join.i){
+    joins.rung=join.i;
+    // A ship of rank 3 has merged twice.
+    sound.merge(joins.list.slice(0,join.i).reduce((n,{ship})=>n+ship.rank-1,0),made.rank-1);
+  }
   const grow=(fuse-.4)/.6;
   ship(made.type,goal.x,goal.y,5+made.rank+Math.round(3*(1-ease(grow*2))),false,true);
   ring(goal.x,goal.y,50+130*ease(grow),38+96*ease(grow),p.amber,grow);
