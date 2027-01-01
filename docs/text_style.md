@@ -4,8 +4,8 @@ Write plain, matter-of-fact text. Name the subject, then its value. Ship names u
 
 | Type | Shape | Words | Example |
 | --- | --- | --- | --- |
-| Hull role | Weapon or job | 2–5 | Launches drones |
-| Promotion | Stat and effect | 2–8 | +3 drones per salvo. |
+| Hull role | Weapon or job | 2–5 | Slow, heavy shots |
+| Promotion | Stat and effect | 2–8 | +3 drones per launch. |
 | Equipment | Trigger and result | 3–10 | Drone hits deploy mines. |
 | Faction | Group and threshold | 3–9 | Battery 3/3 · +40% damage |
 | Shop | Action and price | 2–6 | Repair 3 hull · 3 CR |

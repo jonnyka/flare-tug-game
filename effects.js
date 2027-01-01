@@ -1,5 +1,6 @@
 // Explosions, boss introductions and transitions. The simulation reads nothing from here.
-const JUMP=reduced?0:900, INTRO=2900, NEVER=-1e6;
+const INTRO=2900, NEVER=-1e6;
+let JUMP=reduced?0:900;
 const BLAST=22;
 let clock=0,jumpAt=NEVER,introAt=NEVER,launchAt=NEVER,endedAt=NEVER,alarmed=true;
 const ease=t=>1-(1-Math.max(0,Math.min(1,t)))**3;
@@ -10,12 +11,13 @@ const heat=['#ffffff','#fff0cd','#ffdf8a','#ffbf45','#ff8a3d','#ff5566','#8a2f5e
 
 function still(){jumpAt=introAt=NEVER;alarmed=true}
 // The convoy travels to the next wave. A boss introduces itself on arrival.
-function arrive(){
-  ready();
+function arrive(note=''){
+  ready();news=note;
   jumpAt=clock;sound.jump();
   if(bossOrder(run)){introAt=clock+JUMP;alarmed=false}
+  update();
 }
-const frozen=()=>panel.open||menu.open||mixer.open;
+const frozen=()=>panel.open||menu.open||mixer.open||home.open;
 function passTime(ms){
   if(!frozen())clock+=ms;
   // A spin or launch ends the introduction.
@@ -101,6 +103,12 @@ function shatter(f,age,life,scale,cols,rows,reach){
   }
   c.restore();
 }
+// A beaten boss shakes for a moment before it breaks up.
+function dying(f){
+  if(f.size!==3||!isBoss(f.body)||f.age>=BLAST)return;
+  const jolt=reduced?0:Math.round(Math.sin(f.age*2.4)*3);
+  ship(f.body,f.x+jolt,f.y,5,Math.floor(f.age)%6<2);
+}
 function explosion(f){
   const seed=Math.round(f.x*3+f.y);
   if(f.reach){
@@ -109,19 +117,17 @@ function explosion(f){
   }
   if(f.size===3){
     if(f.age<BLAST){
-      const jolt=reduced?0:Math.round(Math.sin(f.age*2.4)*3);
-      if(f.body===5)drawBoss(f.x+jolt,f.y,Math.floor(f.age)%6<2,run.wave);
-      for(let k=0;k<6;k++)blast(f.x+(chance(seed+k)-.5)*130,f.y+(chance(seed+k+20)-.5)*84,f.age-k*3.5,12,34,9,p.amber,seed+k*31);
+      for(let k=0;k<6;k++)blast(f.x+(chance(seed+k)-.5)*230,f.y+(chance(seed+k+20)-.5)*130,f.age-k*3.5,12,34,9,p.amber,seed+k*31);
       return;
     }
     const age=f.age-BLAST,life=f.life-BLAST;
-    shatter(f,age,life,6,4,3,190);
+    shatter(f,age,life,5,6,4,230);
     blast(f.x,f.y,age,life*.8,150,54,f.color,seed);
     blast(f.x,f.y,age-4,life-4,215,16,p.purple,seed+400);
     return;
   }
   if(f.size===2){
-    if(f.body!==undefined)shatter(f,f.age,f.life,4,3,2,76);
+    if(f.body!==undefined)shatter(f,f.age,f.life,f.body>9?5:4,3,2,76);
     return blast(f.x,f.y,f.age,f.life,60,15,f.color,seed);
   }
   blast(f.x,f.y,f.age,f.life,f.size?42:20,f.size?14:7,f.color,seed);
@@ -156,14 +162,14 @@ function heading(){
 }
 
 const threats={
-  Ram:'At 4s, gains 80% speed if slot 1 is down',
-  Blackout:'At 4s, jams the rear guns for 5s',
-  Aegis:'From 2s to 5s, enemies take half damage'
+  Rammer:'Charges your tug if ship 1 is down after 4s',
+  Jammer:'Stops the guns of ships 4–6 for 5s',
+  Fortress:'Its shield halves your damage for 3s'
 };
 function introduce(now){
   if(!introducing())return;
   if(!alarmed){alarmed=true;sound.alarm()}
-  const ms=clock-introAt,view=battle(run),{name}=view.order,boss=view.enemies[0];
+  const ms=clock-introAt,view=battle(run),{name}=view.order,boss=lift(view.enemies[0]);
   const [note]=forecastNotes(view),leave=reduced?0:ease((ms-INTRO+380)/380),shown=reduced?1:Math.min(1,ms/220)*(1-leave);
   c.globalAlpha=.94*shown;box(0,62,1672,STEPS-62,p.space);c.globalAlpha=1;
   const span=Math.round(1672*(reduced?1:ease(ms/420))*(1-leave));
@@ -171,23 +177,23 @@ function introduce(now){
     box(0,y,span,12,p.shade);
     for(let x=0;x<span-20;x+=48)box(x,y+3,24,6,p.amber);
   }
-  const lunge=name==='Ram'&&!reduced?wave01((ms-1000)/620)*130:0;
-  const zoom=3-2*leave,far=reduced?0:(1-ease(ms/650))*800;
-  const x=1230+far-lunge+(boss.x-1230)*leave,y=MIDDLE+(rise(boss.y)-MIDDLE)*leave;
-  if(name==='Ram')for(let i=0;i<16;i++){
+  const lunge=name==='Rammer'&&!reduced?wave01((ms-1000)/620)*130:0;
+  const zoom=2-leave,far=reduced?0:(1-ease(ms/650))*800;
+  const x=1230+far-lunge+(boss.x-1230)*leave,y=MIDDLE+(boss.y-MIDDLE)*leave;
+  if(name==='Rammer')for(let i=0;i<16;i++){
     const length=(60+chance(i)*150)*(1+lunge/60)*(1-leave),dy=(i-7.5)*17;
-    box(grid(x+190+chance(i+40)*110),grid(y+dy),length,3,i%3?p.amber:p.danger);
+    box(grid(x+300+chance(i+40)*60),grid(y+dy),length,3,i%3?p.amber:p.danger);
   }
-  if(name==='Blackout')for(let i=0;i<3;i++){
+  if(name==='Jammer')for(let i=0;i<3;i++){
     const t=reduced?(i+1)/4:((ms/1100+i/3)%1);
     if(!leave)ring(x,y,120+t*330,90+t*200,i%2?p.purple:p.ice,t*.9,6);
   }
-  c.save();c.translate(Math.round(x),Math.round(y));c.scale(zoom,zoom);drawBoss(0,0,false,run.wave);c.restore();
-  if(name==='Aegis'){
+  c.save();c.translate(Math.round(x),Math.round(y));c.scale(zoom,zoom);ship(boss.hull,0,0,5);c.restore();
+  if(name==='Fortress'){
     const grow=reduced?1:ease((ms-800)/500);
     if(ms>800||reduced){
-      ring(x,y,250*grow*zoom/3,178*grow*zoom/3,p.mint,0,6);
-      ring(x,y,235*grow*zoom/3,163*grow*zoom/3,p.ice,.6,3);
+      ring(x,y,345*grow*zoom/2,236*grow*zoom/2,p.mint,0,6);
+      ring(x,y,329*grow*zoom/2,222*grow*zoom/2,p.ice,.6,3);
     }
   }
   if(leave)return;
@@ -213,25 +219,23 @@ function drawDesigns(){
       const t=(i+1-step)/n;
       box(grid(from.x+58+dx*t),grid(from.y+dy*t),i%3?3:6,3,i%3?colors[8]:p.paper);
     }
+    const [wide,tall]=enemy.boss?[150,102]:[56,36];
     for(const sx of [-1,1])for(const sy of [-1,1]){
-      const x=enemy.x+sx*56,y=enemy.y+sy*36;
+      const x=enemy.x+sx*wide,y=enemy.y+sy*tall;
       box(grid(sx<0?x:x-12),grid(y),15,3,colors[8]);box(grid(x),grid(sy<0?y:y-9),3,12,colors[8]);
     }
   }
 }
-// Names each specialist and shows its power while no faction bonus stops it.
+// Names each special enemy and shows its power.
 function drawSpecialist(enemies){
   const e=enemies.find(e=>e.special!==undefined&&e.hp>0);
   if(!e)return;
   const {safe}=threat(run,b?b.units:battle(run).units,e.special),on=e.special<2&&!safe;
-  text(specialists[e.special].toUpperCase()+(b?.stolen&&e.special===3?' · '+b.stolen+' CR':''),e.x-(b?0:12),e.y+56,18,e.special<2&&safe?p.mint:p.amber);
+  text(specialists[e.special].toUpperCase()+(b?.stolen&&e.special===3?' · '+b.stolen+' CR':''),e.x-(b?0:12),e.y+60,24,e.special<2&&safe?p.mint:p.amber);
   if(!on)return;
-  if(e.special===1)for(const o of enemies)if(o!==e&&o.hp>0&&!o.stalker){
-    c.strokeStyle='#ff6fae';c.lineWidth=3;c.setLineDash([12,9]);c.lineDashOffset=reduced||!b?0:b.tick%21;
-    c.beginPath();c.ellipse(o.x,o.y,60,42,0,0,Math.PI*2);c.stroke();c.setLineDash([]);
-  }
+  if(e.special===1)for(const o of enemies)if(o!==e&&o.hp>0&&!o.stalker)drawAura(o,'#ff6fae',true);
   if(e.special===0&&b)for(const s of b.shots)if(s.type===4&&s.age>4&&(s.age+Math.round(s.offset))%7<2){
-    const x=grid(s.x+s.offset*.45),y=grid(rise(s.y));
+    const at=lift(s),x=grid(at.x+s.offset*.45),y=grid(at.y);
     box(x-9,y-3,18,6,p.amber);box(x-3,y-9,6,18,p.amber);box(x-3,y-3,6,6,p.paper);
   }
 }

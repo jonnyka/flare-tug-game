@@ -24,16 +24,16 @@ test('routes open after waves 3 and 6 and never repeat',()=>{
   assert.deepEqual(routeChoices(at(9)),[]);
 });
 test('guns never hit a stalker and each escort stops one',()=>{
-  for(const [escort,carrier,damage] of [[null,false,6],[0,false,3],[0,true,0]]){
+  for(const [escorts,damage] of [[0,6],[1,3],[2,0]]){
     const r=at(9,1);
     assert.equal(stalkers(r),2);
     r.fleet=Array.from({length:6},()=>({type:0,rank:5}));
-    r.escort=escort;r.escortCarrier=carrier;
+    r.escorts=Array.from({length:escorts},()=>({type:0,rank:1,slot:0}));
     const b=finish(r);
     assert.equal(b.breaches.Stalker,damage);assert.equal(b.damage,damage);
   }
 });
-test('stalkers come on waves 4 and 9, and on every wave of Silent Reach',()=>{
+test('stalkers come on waves 4 and 9, and on every wave of their route',()=>{
   const count=id=>[1,2,3,4,5,6,7,8,9].map(wave=>stalkers(at(wave,id)));
   assert.deepEqual(count(0),[0,0,0,1,0,0,0,0,2]);
   assert.deepEqual(count(2),[0,0,0,1,1,1,1,1,2]);
@@ -41,8 +41,9 @@ test('stalkers come on waves 4 and 9, and on every wave of Silent Reach',()=>{
 test('the stalker count follows escorts before launch and in battle',()=>{
   const r=at(9);
   assert.deepEqual(stalkerCover(r),['open','open']);
-  assert.deepEqual(stalkerCover(r,null,1),['covered','open']);
-  r.escort=0;r.fleet=Array.from({length:6},()=>({type:0,rank:5}));
+  r.escorts=[{type:0,rank:1,slot:0}];
+  assert.deepEqual(stalkerCover(r),['covered','open']);
+  r.fleet=Array.from({length:6},()=>({type:0,rank:5}));
   const b=battle(r),seen=[];
   while(!b.done){
     const now=stalkerCover(r,b).join();
@@ -59,7 +60,7 @@ test('glass absorbs whole hits, whatever their size',()=>{
   tick(r,b);
   assert.equal(e.plates,0);assert.equal(e.max-e.hp,7);
 });
-test('Relay Belt sends one pod on every wave, boss waves included',()=>{
+test('the pod route sends one pod on every wave, boss waves included',()=>{
   for(let wave=4;wave<=9;wave++){
     const list=encounter(at(wave,0));
     assert.equal(list.filter(e=>e.skiff).length,1);
@@ -76,7 +77,7 @@ test('each route pays its reward once',()=>{
   assert.ok(Number.isInteger(b.salvage));assert.equal(xp(),before+1);
 });
 test('a save from before routes still loads and can pick one at wave 6',()=>{
-  const run=at(5);delete run.routes;
+  const run=at(5);delete run.routes;delete run.escorts;run.escort=null;
   const raw=JSON.stringify({version:1,run,row:[0,1,2,4],phase:'ready',preferred:0,held:[false,false,false,false],speed:1,news:'',turn:false});
   const load=text=>runStore({getItem:k=>k==='flare-tug.run'?text:null}).load();
   const old=load(raw).run;
@@ -101,7 +102,7 @@ test('waves 5 and 7 bring two different events, and no other wave has one',()=>{
   assert.equal(seen.size,6);
 });
 test('each deal charges its cost, pays its gain and starts the next wave',()=>{
-  // Relay Belt adds 1 to the 2 spins of a wave.
+  // The pod route adds 1 to the 2 spins of a wave.
   const take=(event,index,over)=>{const r=met(event,5,over),before=structuredClone(r),list=deals(r);assert.ok(settle(r,index));assert.equal(r.wave,6);return {r,before,deal:list[index]}};
   let {r}=take(0,0);
   assert.equal(r.hull,5);assert.equal(r.perks.length,3);
@@ -127,4 +128,9 @@ test('a deal without the means changes nothing, and moving on is always free',()
   }
   const r=met(1),free=structuredClone(r);
   assert.equal(settle(r),false);nextWave(free);assert.deepEqual(r,free);
+});
+test('the pod route gives its spin in its own three waves',()=>{
+  const r=at(3);r.routes=[0,null];
+  const spins=[4,5,6,7].map(()=>{r.spins=0;nextWave(r);return r.spins});
+  assert.deepEqual(spins,[3,3,3,2]);
 });

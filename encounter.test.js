@@ -14,11 +14,11 @@ test('the preview matches every deployment and owns no live state',()=>{
     assert.notEqual(b.enemies[0].x,list[0].x);
   }
 });
-test('same boarding wave can disable, be screened, or cost one engineer repair',()=>{
+test('the same pod can switch a ship off, be blocked, or be undone by an engineer',()=>{
   for(const mode of ['exposed','screen','rescue']){
     const r=start(7);
-    r.wave=2;r.hull=8;r.rescue=mode==='rescue';
-    r.fleet=[mode==='screen'?2:0,3,1,4].map(type=>({type,rank:1}));
+    r.wave=2;r.hull=8;
+    r.fleet=[mode==='screen'?2:0,mode==='rescue'?3:0,1,4].map(type=>({type,rank:1}));
     const b=battle(r);
     assert.equal(b.pod.victim,3);
     while(b.tick<55)tick(r,b);
@@ -27,13 +27,13 @@ test('same boarding wave can disable, be screened, or cost one engineer repair',
     while(b.tick<80)tick(r,b);
     assert.equal(b.units[3].armor,mode==='exposed'?0:5);
     b.enemies=[];tick(r,b);
-    assert.equal(b.repaired,mode==='rescue'?0:1);
+    assert.equal(b.repaired,mode==='rescue'?1:0);
   }
 });
-test('a reserve engineer cannot rescue a boarded ship',()=>{
-  const r=start(7);r.wave=2;r.rescue=true;
+test('a reserve engineer cannot restart a boarded ship',()=>{
+  const r=start(7);r.wave=2;
   r.fleet=[0,0,0,4,0,1,3].map(type=>({type,rank:1}));
-  assert.equal(battle(r).pod.rescue,false);
+  assert.equal(battle(r).pod.engineer,-1);
 });
 const {dockPreview,offers,nextWave}=require('./fleet');
 test('the dock forecast matches the next offer, banking and shortfall',()=>{

@@ -52,11 +52,11 @@ test('a Rampart blocks a pod from any slot and a Reflector hits the shooter',()=
   };
   assert.ok(hurt(1)-hurt(0)>60);
 });
-test('a Warden in slot 4 blocks the jam',()=>{
+test('a Warden in the back row stops the jam',()=>{
   const run=at(6,[2,2,2,{type:warden,rank:3}]),b=battle(run);
   for(const e of b.enemies)e.hp=1e6;
   while(!b.order.result&&!b.done)tick(run,b);
-  assert.equal(b.order.result,'Warden blocked the jam.');
+  assert.equal(b.order.result,'Warden stopped the jam.');
   assert.ok(b.units.every(s=>!s.jammedUntil));
 });
 test('each Snare slows one enemy by 40%, and a Net slows two',()=>{

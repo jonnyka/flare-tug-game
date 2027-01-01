@@ -99,8 +99,8 @@ test('a captain without carriers never sees one',()=>{
     const before=worth();
     recruit(run,[3,3,3,3],0);
     assert.equal(worth(),before+1);
-    recruit(run,[3,3,3,0],0,true);
-    assert.ok(run.escortCarrier);
+    recruit(run,[3,3,3,0],0);
+    assert.equal(worth(),before+2);
     assert.equal(start(1,captain).fleet.length,fleet.length);
   });
 });

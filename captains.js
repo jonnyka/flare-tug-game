@@ -4,18 +4,19 @@ const career=saves&&careerStore({
   setItem:(k,v)=>localStorage.setItem(k,v)
 },params.get('unlock')==='all');
 let award='';
-const fresh=()=>!!career&&!suspended&&phase==='ready'&&run.wave===1&&!run.draws&&!run.stock.length;
+const fresh=()=>!!career&&!run.lesson&&phase==='ready'&&run.wave===1&&!run.draws&&!run.stock.length;
 function assign(next){
   run=next;row=[0,1,2,starOf(run)];
 }
 function newRun(){
+  if(run.lesson)speed=1;
   assign(start(seedOf(),...(career?career.last:[])));
-  preferred=0;turn=false;used=false;
   ready();
   if(career?.options>1)pickCaptain();
 }
 function recordRun(){
-  if(!career||suspended)return;
+  if(run.lesson)return finishLessons();
+  if(!career)return;
   if(run.challenge!==null){
     career.attempt(run);
     if(run.hull)award='Challenge won · '+law(run).name+' · '+career.wins+'/'+challenges.length;
@@ -31,10 +32,12 @@ function recordRun(){
 }
 function pickCaptain(){
   if(!fresh()||panel.open)return;
+  // Escape goes back to the captains when the challenges were opened from there.
+  const visiting=run.challenge===null;
   const show=(title,swap,body,note)=>{
-    panel.ariaLabel=title;
+    panel.ariaLabel=title;panel.className='';
     panel.innerHTML='<div id="captains"><header><h2>'+title.toUpperCase()+'</h2>'+swap+'</header>'+body+
-      '<footer><small>'+note+'</small><button id="begin">Start</button></footer></div>';
+      '<footer><small>'+note+'</small><button id="begin" data-close>Start</button></footer></div>';
     panel.querySelector('#begin').onclick=()=>panel.close();
   };
   const focus=selector=>panel.querySelector(selector).focus();
@@ -87,8 +90,9 @@ function pickCaptain(){
       assign(start(seedOf(),...career.last));update();
       listCaptains();focus('#swap');
     };
+    if(visiting){panel.querySelector('#begin').removeAttribute('data-close');panel.querySelector('#swap').dataset.close=''}
   }
   if(run.challenge===null)listCaptains();else listChallenges();
-  panel.showModal();
+  present();
   focus('#begin');
 }

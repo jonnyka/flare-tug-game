@@ -12,13 +12,13 @@ const sound=(()=>{
     }
   }catch{}
   const buffers={},bus={},last={};
-  let ctx,master,filter,duck,speaker,loading,combat=false,warning=null;
+  let ctx,master,filter,duck,speaker,loading,combat=false,warning=null,away=false;
   function fade(param,value,time=.025){
     param.setTargetAtTime(value,ctx.currentTime,time);
   }
   function apply(){
     if(!ctx)return;
-    fade(master.gain,levels.muted?0:.85,.008);
+    fade(master.gain,levels.muted||away?0:.85,.008);
     for(const name of Object.keys(bus))fade(bus[name].gain,(levels[name]/100)**2);
     fade(duck.gain,speaker&&levels.voice ? .35 : 1,.07);
   }
@@ -38,6 +38,7 @@ const sound=(()=>{
   }
   function unlock(){
     if(!window.AudioContext||document.hidden)return;
+    if(away)leave(false);
     if(!ctx){
       try{ctx=new AudioContext()}catch{return}
       const limiter=ctx.createDynamicsCompressor();
@@ -75,7 +76,7 @@ const sound=(()=>{
     speaker.onended=()=>{if(current===speaker){speaker=null;apply()}};
   }
   function forecast(r){
-    const cue={3:'ram',6:'jam',9:'shield'}[r.wave]||(stalkers(r)?'stalker':skiffDue(r)?'pod':null);
+    const cue={Rammer:'ram',Jammer:'jam',Fortress:'shield'}[bossOrder(r)?.name]||(stalkers(r)?'stalker':skiffDue(r)?'pod':null);
     if(!cue||!loading)return;
     const token=warning={};
     loading.then(()=>{if(warning===token)speak(cue)});
@@ -109,6 +110,7 @@ const sound=(()=>{
       osc.connect(amp).connect(bus.effects);osc.start(t);osc.stop(t+length+.005);
     });
   }
+  function deny(){notes([196,165],.07,.12)}
   // Every merge in a TAKE sounds higher than the one before it. After six the pitch stays.
   const climb=[0,2,4,7,9,12];
   function merge(before,count){
@@ -123,7 +125,7 @@ const sound=(()=>{
       const elapsed=(performance.now()-at)/1000;
       if(elapsed>.4)return;
       if(fast)effect('reel',.6);
-      else for(let i=0;i<4;i++)if(!held[i])effect('reel',.72,0,Math.max(0,.44+.155*i-elapsed));
+      else for(let i=0;i<4;i++)if(!held[i])echoes.push(effect('reel',.72,0,Math.max(0,.44+.155*i-elapsed)));
     });
   }
   function launch(){
@@ -151,6 +153,10 @@ const sound=(()=>{
     else if(r.wave===waveCount)speak('escape');
     else notes([440,587,880]);
   }
+  // Another window has the focus. The clock keeps running, so no sounds pile up for the return.
+  function leave(gone){away=gone;apply()}
+  addEventListener('blur',()=>leave(true));
+  addEventListener('focus',()=>leave(false));
   document.addEventListener('keydown',unlock,true);
   document.addEventListener('click',unlock,true);
   document.addEventListener('visibilitychange',()=>{
@@ -158,5 +164,5 @@ const sound=(()=>{
     if(document.hidden)ctx.suspend().catch(()=>{});
     else unlock();
   });
-  return {levels,set,forecast,launch,roll,notes,merge,combatFrame,jump,alarm,rupture,hush,finish,reset,speak};
+  return {levels,set,forecast,launch,roll,notes,deny,merge,combatFrame,jump,alarm,rupture,hush,finish,reset,speak};
 })();

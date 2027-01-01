@@ -13,16 +13,14 @@ test('a challenge fixes the captain, the danger and the seed',()=>{
   });
   assert.equal(start(99,3,5).challenge,null);
 });
-test('pairs only leaves single ships behind, but hired and escort ships join',()=>{
+test('pairs only leaves single ships behind, but hired ships join',()=>{
   const run=start(0,0,1,find('Pairs only')),size=()=>run.fleet.reduce((n,s)=>n+3**(s.rank-1),0),before=size();
   assert.equal(recruit(run,[0,1,2,3],0).count,0);
   assert.equal(size(),before);
   recruit(run,[3,3,1,2],0);
   assert.equal(size(),before+2);
-  recruit(run,[1,1,0,2],0,true);
-  assert.deepEqual([size(),run.escort],[before+3,1]);
   run.credits=20;assert.ok(buy(run,0));
-  assert.equal(size(),before+4);
+  assert.equal(size(),before+3);
 });
 test('arsenal starts with four pieces and stronger enemies',()=>{
   const id=find('Arsenal'),run=start(0,0,1,id);
@@ -43,7 +41,7 @@ test('swarm season, ghost fleet and most wanted change the waves they name',()=>
 });
 test('short supply brings one spin per wave',()=>{
   const run=start(0,0,1,find('Short supply'));
-  assert.deepEqual([run.spins,run.credits],[1,30]);
+  assert.deepEqual([run.spins,run.credits],[1,20]);
   run.spins=0;nextWave(run);
   assert.equal(run.spins,1);
 });

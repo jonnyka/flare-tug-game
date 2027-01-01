@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {start,drawReels,recruit,battle,tick,breachLoss}=require('./fleet');
+const {start,drawReels,recruit,battle,tick,breachLoss,sendEscort,recallEscort,spread,spot}=require('./fleet');
 test('ships merge and the jackpot carrier launches again next wave',()=>{
   const r=start(7);
   const a=recruit(r,[0,0,3,0],0);
@@ -104,21 +104,20 @@ test('a frigate in front withstands a volley and armor resets after battle',()=>
   }
 });
 test('a breach costs carried spins even after repairs, but never victory credits',()=>{
-  for(const guarded of [true,false]){
+  for(const breached of [false,true]){
     const r=start(7);
     r.fleet=[{type:3,rank:2}];
-    if(guarded)r.escort=0;
     const b=battle(r);
     b.enemies.length=1;
-    b.enemies[0].x=185;
+    if(breached)b.enemies[0].x=185;else b.enemies[0].hp=0;
     tick(r,b);
     assert.ok(b.done);
-    assert.equal(b.damage,guarded?0:2);
+    assert.equal(b.damage,breached?2:0);
     assert.equal(r.hull,12);
     assert.equal(b.pay,7);
     assert.equal(b.banked,2);
     nextWave(r);
-    assert.equal(r.spins,guarded?4:2);
+    assert.equal(r.spins,breached?2:4);
   }
 });
 // A battle with fixed targets, no other guns and one ship that is about to fire.
@@ -153,7 +152,7 @@ test('an active Medic takes 1 off every breach, a fallen one does not',()=>{
     assert.equal(breachLoss([{...medic,armor:0},{...medic,path:1}],e),loss);
   }
 });
-test('the salvage coil speeds carriers up at most once every 10 ticks',()=>{
+test('Quick launch speeds carriers up at most once every 10 ticks',()=>{
   const r=start(33);r.wave=9;r.perks=[0,1];r.fleet=[{type:4,rank:4},{type:4,rank:4},{type:4,rank:4}];
   const b=battle(r);
   let last=-10,pulses=0;
@@ -178,4 +177,90 @@ test('a lost boss makes the largest explosion and a lost raider a medium one',()
   }
   assert.ok(seen.includes(3)&&seen.includes(2));
   assert.ok(b.fx.every(f=>f.age<f.life));
+});
+const ships=(...list)=>list.map(([type,rank=1])=>({type,rank}));
+const order=run=>run.fleet.map(s=>s.type+(s.rank>1?'*':'')).join(' ');
+test('a merged ship stands where the first one stood, and nobody else moves',()=>{
+  const run=start(3);
+  run.fleet=ships([2],[0],[3],[0],[4],[1]);
+  recruit(run,[0,1,3,4],0);
+  assert.equal(order(run),'2 0* 3 1 4');
+  // The first reserve ship takes the empty place.
+  run.fleet=ships([2],[0],[3],[0],[4],[1],[9],[8]);
+  recruit(run,[0,1,3,4],0);
+  assert.equal(order(run),'2 0* 3 9 4 1 8');
+});
+test('any ship can leave as escort, and its return restores every place',()=>{
+  for(const size of [2,4,6,8])for(let slot=0;slot<size;slot++){
+    const run=Object.assign(start(3),{wave:4});
+    run.fleet=ships([2],[0],[3],[1],[4],[9],[8],[7]).slice(0,size);
+    const before=order(run),name=run.fleet[slot].type;
+    assert.ok(sendEscort(run,slot));
+    assert.equal(run.escorts[0].type,name);assert.equal(run.fleet.length,size-1);
+    assert.ok(recallEscort(run));assert.equal(order(run),before);
+  }
+  assert.equal(sendEscort(Object.assign(start(3),{wave:4,fleet:ships([2],[0])}),5),false);
+});
+test('the picture keeps enemies apart and off the ships, and changes no result',()=>{
+  const fight=drawn=>{
+    const run=Object.assign(start(7),{wave:8,routes:[2,1]});
+    run.fleet=ships([0,2],[1,2],[2,2],[3],[1],[0]);
+    const b=battle(run);let rule=0,seen=0;
+    while(!b.done&&b.tick<4000){
+      tick(run,b);
+      if(!drawn)continue;
+      spread(b);
+      for(const e of b.enemies)if(e.hp>0)for(const s of b.units)if(s.armor){
+        const over=o=>Math.abs(o.x-s.x)<90&&Math.abs(o.y-s.y)<40;
+        rule+=over(e);seen+=over(spot(e));
+      }
+    }
+    if(drawn)assert.ok(rule>50&&seen<rule/10,rule+' '+seen);
+    return JSON.stringify([run.hull,run.kills,run.credits,b.tick,b.damage]);
+  };
+  assert.equal(fight(true),fight(false));
+});
+test('an escort that comes back finds its place after a swap or a merge',()=>{
+  const run=Object.assign(start(3),{wave:4,fleet:ships([0],[1],[2],[3],[4],[9],[7])});
+  sendEscort(run,0);assert.equal(order(run),'7 1 2 3 4 9');
+  swapShips(run,0,1);recallEscort(run);
+  assert.equal(order(run),'1 0 2 3 4 9 7');
+  run.fleet=ships([0],[1],[2],[3],[4],[9],[7]);
+  sendEscort(run,0);run.fleet.push(...ships([0],[0]));recallEscort(run);
+  assert.equal(order(run),'0* 1 2 3 4 9 7');
+  // The ship that took the place moved to the reserve and back again through a combine.
+  run.fleet=ships([0],[1],[2],[3],[4],[9],[7],[8]);
+  sendEscort(run,0);assert.equal(order(run),'7 1 2 3 4 9 8');
+  swapShips(run,0,6);absorb(run,5,2);assert.equal(order(run),'8 1 2 3 4 7');
+  recallEscort(run);assert.equal(order(run),'8 1 2 3 4 0 7');
+  // A reserve ship that left comes back to the reserve.
+  run.fleet=ships([0],[1],[2],[3],[4],[9],[7],[8]);
+  sendEscort(run,6);swapShips(run,6,0);recallEscort(run);
+  assert.equal(order(run),'8 1 2 3 4 9 7 0');
+  assert.ok(run.fleet.every(s=>!('stand' in s)));
+});
+test('two escorts come back in turn, also when the second one stood in for the first',()=>{
+  const run=Object.assign(start(3),{wave:9,fleet:ships([0],[1],[2],[3],[4],[9],[7],[8])}),before=order(run);
+  assert.ok(sendEscort(run,0)&&sendEscort(run,0));
+  assert.ok(recallEscort(run)&&recallEscort(run));assert.equal(order(run),before);
+});
+
+test('every enemy has its own hull, and a boss never hides the ships of its column at the start',()=>{
+  const seen=new Set();
+  for(let seed=1;seed<=20;seed++)for(let wave=1;wave<=9;wave++)for(const route of [0,1,2]){
+    const run=Object.assign(start(seed),{wave,routes:[route,route]}),{enemies}=battle(run);
+    for(const e of enemies){
+      seen.add(e.hull);
+      assert.equal(e.hull,e.boss?13+wave/3:e.stalker?18:e.skiff?17:e.special===undefined?5:10+e.special);
+    }
+    const [boss,...others]=enemies;
+    if(boss.boss)for(const o of others.slice(0,4))assert.ok(Math.abs(spot(o).x-spot(boss).x)>=200||Math.abs(spot(o).y-spot(boss).y)>=110);
+  }
+  assert.deepEqual([...seen].sort((a,b)=>a-b),[5,10,11,12,13,14,15,16,17,18]);
+});
+test('a diving enemy leaves a lane that a returning ship fills',()=>{
+  const run=Object.assign(start(4),{wave:5,fleet:ships([0],[1],[2])}),b=battle(run),e=b.enemies[0];
+  b.enemies=[e];e.x=330;b.units[1].armor=0;e.at={x:400,y:277,dx:0,dy:0};
+  spread(b);assert.equal(e.at.lane,277);
+  b.units[1].armor=5;spread(b);assert.notEqual(e.at.lane,277);
 });

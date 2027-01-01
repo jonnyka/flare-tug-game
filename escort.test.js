@@ -1,74 +1,52 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {start,recruit,battle,tick,nextWave,prize}=require('./fleet');
-test('turning a triple costs the carrier and one recruit, even with wild',()=>{
-  const r=start(7);
-  const row=[1,1,5,0];
-  assert.equal(prize(row,0).bonus,true);
-  const result=recruit(r,row,0,true);
-  assert.equal(result.count,2);
-  assert.equal(result.bonus,false);
-  assert.equal(r.escort,1);
-  assert.equal(r.jackpots,0);
-  assert.equal(r.fleet.length,5);
-  assert.equal(recruit(r,[0,0],0,true).count,2);
-  assert.equal(r.escort,1);
-  nextWave(r);
-  assert.equal(r.escort,null);
+const {start,battle,tick,nextWave,sendEscort,recallEscort,spare,stalkers,stalkerCover}=require('./fleet');
+function at(wave,ships){
+  const run=start(7);run.wave=wave;
+  run.fleet=ships.map(s=>typeof s==='number'?{type:s,rank:1}:s);
+  return run;
+}
+const types=run=>run.fleet.map(s=>s.type);
+test('an escort is the weakest ship, and one leaves per stalker',()=>{
+  const run=at(9,[{type:0,rank:2},{type:2,rank:3},1,3]);
+  assert.equal(stalkers(run),2);
+  assert.ok(sendEscort(run)&&sendEscort(run));
+  assert.deepEqual(types(run),[0,2]);
+  assert.deepEqual(stalkerCover(run),['covered','covered']);
+  assert.equal(sendEscort(run),false);
+  // Undo puts both ships back into their places.
+  assert.ok(recallEscort(run)&&recallEscort(run));
+  assert.equal(recallEscort(run),false);
+  assert.deepEqual(types(run),[0,2,1,3]);
+  assert.deepEqual(stalkerCover(run),['open','open']);
 });
-test('singletons cannot divert, four matches preserve a jackpot',()=>{
-  const r=start(8);
-  assert.equal(recruit(r,[0],0,true).count,1);
-  assert.equal(r.escort,null);
-  assert.equal(recruit(r,[0,0,0,0],0,true).bonus,true);
-  assert.equal(r.escort,0);
+test('a reserve ship leaves before an active one, and a pair stays together',()=>{
+  const reserve=at(4,[0,1,2,3,4,0,1]);
+  assert.equal(spare(reserve),6);
+  assert.equal(spare(at(4,[0,0,2])),2);
 });
-test('escort takes the first breach only, including bosses, without a kill',()=>{
-  for(const wave of [1,3]){
-    const r=start(7);r.wave=wave;r.escort=0;
-    const b=battle(r);
-    b.enemies[0].x=b.enemies[1].x=185;
-    tick(r,b);
-    assert.equal(b.prevented,wave===3?4:2);
+test('no escort leaves without a stalker, and the last ship stays',()=>{
+  assert.equal(sendEscort(at(5,[0,1,2])),false);
+  assert.equal(sendEscort(at(4,[0])),false);
+});
+test('a ship that comes back can complete a merge',()=>{
+  const run=at(4,[1,1]);
+  assert.ok(sendEscort(run));run.fleet.push({type:1,rank:1});
+  assert.ok(recallEscort(run));
+  assert.deepEqual(run.fleet,[{type:1,rank:2}]);
+});
+test('an escort stops a stalker and nothing else, and is used up',()=>{
+  for(const sent of [true,false]){
+    const run=at(4,[0,2,1]);
+    if(sent)assert.ok(sendEscort(run));
+    const b=battle(run),foe=b.enemies.find(e=>!e.stalker),stalker=b.enemies.find(e=>e.stalker);
+    foe.x=185;tick(run,b);
     assert.equal(b.damage,2);
-    assert.equal(r.hull,10);
-    assert.equal(r.kills,0);
-    assert.equal(b.escort,null);
+    assert.equal(b.escorts.length,Number(sent));
+    stalker.x=185;tick(run,b);
+    assert.deepEqual([b.damage,b.prevented,b.stalkerHits],sent?[2,3,0]:[5,0,1]);
+    assert.equal(run.fleet.length,sent?2:3);
+    nextWave(run);
+    assert.deepEqual(run.escorts,[]);
   }
-});
-const compare=require('./escort-sim');
-test('breaking a fighter jackpot can save a convoy at 2 hull',()=>{
-  const {row,keep,escort}=compare(410);
-  assert.deepEqual(row,[0,3,0,0]);
-  assert.equal(keep,0);
-  assert.ok(escort>0);
-});
-test('keeping two carriers can save a convoy that an escort loses',()=>{
-  const {row,keep,escort}=compare(153);
-  assert.deepEqual(row,[4,0,4,1]);
-  assert.ok(keep>0);
-  assert.equal(escort,0);
-});
-test('breaking a wild triple sends the carrier second and expires next wave',()=>{
-  const r=start(4);
-  recruit(r,[0,0,5,2],0,true);
-  const b=battle(r);
-  b.enemies[0].x=185;
-  tick(r,b);
-  assert.equal(b.escort,4);
-  assert.equal(b.escortCarrier,false);
-  b.enemies[1].x=b.enemies[2].x=185;
-  tick(r,b);
-  assert.equal(b.prevented,4);
-  assert.equal(b.damage,2);
-  assert.equal(b.escort,null);
-  nextWave(r);
-  assert.equal(battle(r).escortCarrier,false);
-});
-test('a four of a kind keeps the bonus carrier in the fleet',()=>{
-  const r=start(5);
-  recruit(r,[1,1,1,1],0,true);
-  assert.equal(r.escort,1);
-  assert.equal(r.escortCarrier,false);
-  assert.ok(r.fleet.some(s=>s.type===4));
 });

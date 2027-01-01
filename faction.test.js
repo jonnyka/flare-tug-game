@@ -1,7 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {start,battle,tick,needed,afterPod}=require('./fleet');
-const comms=11;
 function setup(fleet,over={}){
   const run=Object.assign(start(5),{wave:1,...over});
   run.fleet=fleet.map(([type,rank])=>({type,rank}));
@@ -9,12 +8,8 @@ function setup(fleet,over={}){
   for(const e of b.enemies)Object.assign(e,{hp:1e6,max:1e6,speed:0});
   return {run,b};
 }
-test('the second bonus needs 10 points, or 9 with a Comms array',()=>{
-  assert.deepEqual([needed(start(1)),needed(start(1),2)],[3,10]);
-  const run=Object.assign(start(1),{perks:[comms]});
-  assert.deepEqual([needed(run),needed(run,2)],[2,9]);
-});
-test('Swarm ships fire up to 15% faster at 10 points',()=>{
+test('the bonuses need 3 and 10 ship levels',()=>assert.deepEqual([needed(),needed(2)],[3,10]));
+test('Swarm ships fire faster at 10 points',()=>{
   const wait=rank=>{const {run,b}=setup([[0,rank],[1,1]]);tick(run,b);return b.units[0].cool};
   assert.deepEqual([wait(9),wait(10)],[13,12]);
   // It still counts on top of an Ace with Overdrive.

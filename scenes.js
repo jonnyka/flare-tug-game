@@ -2,13 +2,13 @@
 function meet(id){
   const offers=deals(run);
   choose(events[id].toUpperCase(),[
-    ...offers.map((deal,i)=>[deal.name,deal.cost+'\n'+deal.gain,i,!deal.available]),
+    ...offers.map((deal,i)=>[deal.name,deal.cost+'|'+deal.gain.replace(/\. /,'\n'),i,!deal.available]),
     ['Move on','No cost and no gain']
   ],i=>{
     const deal=offers[i];
-    settle(run,i);arrive();
-    if(deal){news=deal.name+'   /   '+deal.cost+' · '+deal.gain.split('. ')[0];update()}
-  },eventScene(id));
+    settle(run,i);
+    dock(deal?deal.name+'   /   '+deal.cost+' · '+deal.gain.split('. ')[0]:'');
+  },eventScene(id),'EVENT');
 }
 // A strip of stars with helpers for ships in whole pixels
 function stage(seed){

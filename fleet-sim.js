@@ -1,16 +1,16 @@
-const {types,designs,draft,captains,challenges,equipment,paths,start,spinCost,nextWave,recruit,options,prize,battle,tick,absorb,partOf,fitPart,tow,buy,swapShips,stalkers,specialists,specialistAt,threat,afterPod,routeChoices,pickRoute,events,eventAt,deals,settle}=require('./fleet');
-// Ground a blackout with an engineer, screen boarding pods with a frigate and lead with armor.
+const {types,designs,draft,captains,challenges,equipment,paths,start,spinCost,nextWave,recruit,options,prize,battle,tick,absorb,tow,buy,swapShips,sendEscort,stalkers,specialists,specialistAt,threat,afterPod,routeChoices,pickRoute,events,eventAt,deals,settle}=require('./fleet');
+// Stop a jam with an engineer in the back row, screen boarding pods with a frigate and lead with armor.
 function arrange(run,plan={}){
   const active=()=>run.fleet.slice(0,6);
   const lead=active().findIndex(s=>s.type===2);
   if(lead>0)swapShips(run,lead,0);
   const guild=s=>s.type===3||s.type===7;
-  if(run.wave===6&&run.fleet.length>3&&!guild(run.fleet[3])){
+  if(run.wave===6&&run.fleet.length>3&&!active().slice(3).some(guild)){
     const medic=active().findIndex(guild);
     if(medic>=0)swapShips(run,medic,3);
   }
   const pod=battle(run).pod;
-  if(pod&&pod.screen<0&&run.fleet[0].type===2&&run.fleet.length>3&&!(run.wave===6&&pod.victim!==3)){
+  if(pod&&pod.screen<0&&run.fleet[0].type===2&&run.fleet.length>3&&!(run.wave===6&&guild(run.fleet[3]))){
     // Slot 1 already holds the frigate, so bring the target in behind it.
     if(pod.victim!==3)swapShips(run,pod.victim,3);
   }
@@ -19,7 +19,7 @@ function arrange(run,plan={}){
     const worth=s=>4**s.rank+(s.xp||0);
     const value=()=>{
       const {pod}=battle(run),saved=!pod||pod.screen>=0||pod.engineer>=0;
-      const t=threat(run,afterPod(run,run.fleet,pod&&{...pod,rescue:pod.engineer>=0}));
+      const t=threat(run,afterPod(run,run.fleet,pod));
       return -(t.safe?0:worth(t.target))-(saved?0:worth(run.fleet[pod.victim]));
     };
     let best=value(),pick;
@@ -30,18 +30,10 @@ function arrange(run,plan={}){
     }
     if(pick)swapShips(run,...pick);
   }
-  run.rescue=battle(run).pod?.engineer>=0;
 }
 function resolveWave(run,strategy,plan={}){
   if(strategy!=='idle'){
     while(run.fleet.length>6){
-      // Fit the wanted part to the strongest active ship before spares turn into XP.
-      const spare=plan.part&&!run.fleet.some(s=>s.part)?run.fleet.findIndex((s,i)=>i>=6&&s.rank===1&&partOf(s)===plan.part):-1;
-      if(spare>=0){
-        const power=run.fleet.slice(0,6).map((s,i)=>i===spare?-1:4**s.rank+(s.xp||0));
-        fitPart(run,spare,power.indexOf(Math.max(...power)));
-        continue;
-      }
       if(run.fleet.some(s=>s.type===plan.focus)){
         // Feed the least useful ship to the best ship of the chosen type.
         const worth=run.fleet.map(s=>100*(s.type===plan.focus)+5*(s.type===4)+10*s.rank+(s.xp||0));
@@ -61,13 +53,12 @@ function resolveWave(run,strategy,plan={}){
   if(!b.done)throw Error('stalled');
   return b;
 }
-// plan.routes lists route ids in the order the bot prefers them. plan.escort turns a ship back when stalkers come.
+// plan.routes lists route ids in the order the bot prefers them. plan.escort sends one ship for each stalker.
 // plan.focus is a ship type that wins ties on the reels and gets all spare XP. plan.path is its promotion.
 // plan.branches fixes promotions by ship type. plan.gift is an equipment id owned from wave 4 on.
 // plan.deals maps an event to the deal the bot takes. The bot moves on from every other event.
 // plan.design is the design the bot picks after wave 1. Without it the bot keeps the standard reels.
 // plan.challenge plays a challenge, which sets its own captain, danger and seed.
-// plan.part is the part the bot fits once: 1 for a warhead and 2 for a shield plate.
 // plan.tow is the size of a match from which the bot tows a ship instead of using its respin.
 // plan.spend makes the bot buy a spin and a ship with spare credits from wave 6 on.
 // Equipment ids for each captain, from the largest to the smallest win rate gain in the equipment report
@@ -104,10 +95,11 @@ function simulate(seed,strategy='manage',observe,plan={}){
       if(observe&&run.spins===bank&&prize(row,index).count>=2){
         observe(structuredClone(run),row,index);
       }
-      const divert=plan.escort!==false&&run.spins===bank&&stalkers(run)>0&&prize(row,index).count>=2;
-      recruit(run,row,index,divert);
+      recruit(run,row,index);
     }
+    if(plan.escort!==false)while(sendEscort(run));
     const b=resolveWave(run,strategy,plan);
+    plan.log?.(run,b);
     ticks+=b.tick;
     if(!run.hull||run.wave===9)break;
     if(plan.design)draft(run,plan.design);
@@ -144,14 +136,6 @@ if(require.main===module){
   const only=process.argv[2];
   if(!only||only==='modes')for(const mode of ['idle','manage','bank'])report(mode,mode);
   if(!only||only==='escort')report('manage, never escorts','manage',{escort:false});
-  // Same seeds with every spare turned into XP and with one spare fitted as a part
-  if(!only||only==='parts')for(const captain of [0,1,2,3])for(const danger of [1,3]){
-    const cells=[undefined,1,2].map(part=>{
-      const runs=Array.from({length:seeds},(_,seed)=>simulate(seed,'manage',null,{captain,danger,part}).run);
-      return (100*runs.filter(r=>r.hull).length/seeds).toFixed(0)+'% wins, hull '+(runs.reduce((n,r)=>n+r.hull,0)/seeds).toFixed(1);
-    });
-    console.log((captains[captain].name+', danger '+danger).padEnd(28),'XP only',cells[0],' warhead',cells[1],' plate',cells[2]);
-  }
   // The tow prototype against a bot that only respins. The number is the match size from which the bot tows.
   if(!only||only==='tow')for(const captain of [0,1,2,3]){
     const cells=[undefined,2,3].map(size=>{

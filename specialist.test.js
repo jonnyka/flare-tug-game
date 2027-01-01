@@ -33,7 +33,7 @@ test('waves 5, 7 and 8 bring three different specialists and no other wave has o
   assert.equal(battle(meet(flak,[0,0,0,0])).pod,null);
   assert.ok(battle(meet(flak,[0,0,0,0],{routes:[0,1]})).pod);
 });
-test('a Flak halves drone damage until it falls, unless the Battery bonus is active',()=>{
+test('a Flak halves drone damage until it falls',()=>{
   const drone=fleet=>{
     const run=meet(flak,fleet),b=battle(run),e=b.enemies[0];
     b.units.forEach(s=>s.cool=900);e.hp=e.max=1e6;
@@ -43,9 +43,8 @@ test('a Flak halves drone damage until it falls, unless the Battery bonus is act
     return [first,hurt()];
   };
   assert.deepEqual(drone([4,1,2]),[5,10]);
-  assert.deepEqual(drone([4,1,2,1]),[10,10]);
 });
-test('a Shielder cuts all damage by a quarter until it falls, unless the Swarm bonus is active',()=>{
+test('a Shielder cuts all damage by a quarter until it falls',()=>{
   const laser=fleet=>{
     const run=meet(shielder,fleet),b=battle(run),e=b.enemies[0];
     b.units.forEach(s=>s.cool=900);e.hp=e.max=1e6;
@@ -55,7 +54,6 @@ test('a Shielder cuts all damage by a quarter until it falls, unless the Swarm b
     return [first,hurt()];
   };
   assert.deepEqual(laser([0,0,1]),[6,8]);
-  assert.deepEqual(laser([0,0,4]),[8,8]);
 });
 test('a Sniper hits the strongest rear ship once, for less with a Warden',()=>{
   const fleet=[2,2,2,0,{type:4,rank:2},1];
@@ -85,7 +83,7 @@ test('the dock forecast allows for the credits a Thief can take',()=>{
   assert.equal(at(5).least,Math.max(0,cost-pay-5));
 });
 test('a Flak threatens a fleet with drones even when a pod will disable the carrier',()=>{
-  const pod={victim:3,engineer:-1,screen:-1},idle=fleet=>{const run=meet(flak,fleet);return threat(run,afterPod(run,run.fleet,pod)).idle};
+  const pod={victim:3,engineer:-1,screen:-1},idle=fleet=>{const run=meet(flak,fleet);return threat(run,afterPod(run,run.fleet,pod)).safe};
   assert.deepEqual([idle([2,1,1,4]),idle([2,1,1,2])],[false,true]);
 });
 test('a Flak also halves the mines that drones leave',()=>{

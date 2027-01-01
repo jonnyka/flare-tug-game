@@ -10,16 +10,18 @@ canvas{width:100%;display:block;image-rendering:pixelated}
 button{position:absolute;background:transparent;border:0;cursor:pointer;touch-action:manipulation}
 button:hover:enabled,button:focus-visible{outline:3px solid #65ffbb;outline-offset:-4px}
 button:active{background:#ffdf8a44}
-output{position:absolute;width:1px;height:1px;overflow:hidden}
+button:disabled{cursor:default;pointer-events:none}
+output{position:absolute;top:0;width:1px;height:1px;overflow:hidden}
 main{container-type:inline-size}
-dialog{background:#0b1528;color:#fff0cd;font:bold 1.65cqw monospace;border:.4cqw solid #cbb991;padding:1.75cqw 2.5cqw;width:77%;box-shadow:0 0 0 .45cqw #161324;outline:1px solid #392e2a;box-sizing:border-box}
+/* The panels are cut from the frame of the radar. */
+dialog{background:none;color:#fff0cd;font:bold 1.65cqw monospace;border:3.35cqw solid transparent;border-image:url("frame.png") 56 fill repeat;image-rendering:pixelated;padding:0 .4cqw;width:80%;outline:0;box-sizing:border-box}
 dialog::backdrop{background:#050419af}
 dialog[open]{animation:enter .2s ease-out}
 dialog[open]::backdrop{animation:dim .2s ease-out}
 @keyframes enter{from{opacity:0;transform:translateY(2.6cqw)}}
 @keyframes dim{from{opacity:0}}
 dialog h2,dialog p{margin:0 0 1.1cqw}
-dialog h2{color:#62ffad;font-size:2.1cqw}
+dialog h2{color:#62ffad;font:1.6cqw/1.4 menu,monospace;text-transform:uppercase}
 dialog button{position:static;color:inherit;background:#20354b;font:inherit;padding:.62cqw .92cqw;border:2px solid #48627e}
 dialog button[aria-pressed=true]{color:#091628;background:#ffbf45}
 dialog button:disabled{opacity:.55;cursor:default}
@@ -27,7 +29,7 @@ dialog .line{display:flex;gap:.65cqw;align-items:center;margin:.9cqw 0}
 dialog .line span{width:13cqw;color:#5feaff}
 dialog .line button{flex:1}
 dialog footer{display:flex;justify-content:space-between;align-items:center;border-top:2px solid #48627e;padding-top:1cqw;margin-top:1cqw}
-dialog footer button{background:#a92122;padding:.8cqw 2cqw}
+dialog footer button{background:#c9292b;border-color:#ff8a7a;padding:.8cqw 2cqw}
 dialog small{font-size:1.4cqw;color:#5feaff}
 dialog .option{display:flex;width:100%;margin:.9cqw 0;justify-content:space-between;text-align:left;padding:1.45cqw;gap:2cqw;align-items:center;color:#ffbf45}
 dialog .option small{width:64%;color:#fff0cd;line-height:1.5}
@@ -36,21 +38,40 @@ dialog .hulls{display:grid;grid-template-columns:6.5cqw 1fr 60%}
 dialog .hulls img{width:6.5cqw;height:4cqw;object-fit:contain;image-rendering:pixelated}
 dialog .hulls small{width:auto}
 dialog .scene{display:block;width:100%;image-rendering:pixelated;border:2px solid #48627e;box-sizing:border-box}
-dialog .option span:first-child:not(:last-child){color:#ff9a8d}
-dialog .option span+span{color:#64ffad}
+dialog .option :is(.bad,.good){display:inline-block;margin-right:2cqw}
+dialog .option .bad{color:#ff9a8d}
+dialog .option .good{color:#64ffad}
+dialog .option .more{visibility:hidden;color:#5feaff}
+dialog .option:focus:not([aria-pressed=true]){background:#2c4a66}
+dialog .option:focus .more{visibility:visible}
+@media(hover:none){dialog .option .more{visibility:visible}}
+dialog .hulls img.foe{transform:scaleX(-1)}
+.shop .option{display:grid;grid-template-columns:6cqw 16cqw 5cqw 1fr;gap:1cqw;padding:.5cqw 1.45cqw .5cqw 1cqw;margin:.6cqw 0;min-height:5.2cqw}
+.shop .option img{width:6cqw;height:4cqw;object-fit:contain;image-rendering:pixelated}
+.shop .option small{width:auto;line-height:1.35}
+dialog.shop .guide~.option{padding:.15cqw 1.45cqw .15cqw 1cqw;margin:.35cqw 0;min-height:3.9cqw}
+.shop .guide~.option img{height:3.3cqw}
+.shop .option em{font-style:normal}
+.shop .option .short{color:#ff9a8d}
+.shop .option small.active{color:#64ffad}
+.gain{animation:gain .7s ease-out}
+@keyframes gain{0%{background:#fff0cd}30%{background:#ffbf45}}
+.purse{display:flex;gap:2.4cqw;align-items:center}
+.purse span{font:bold 1.9cqw monospace;text-transform:none}
+.purse img{width:1.7cqw;height:1.7cqw;image-rendering:pixelated;margin-right:.7cqw;vertical-align:-.2cqw}
 dialog{max-height:83dvh;overflow:auto}
+dialog:has(.report){max-height:94dvh}
 .report{display:flex;flex-wrap:wrap;gap:.3cqw 2.4cqw;align-items:center;background:#0d1826;margin:-.4cqw 0 1.2cqw;padding:.8cqw 1.2cqw}
 .report b{color:#6adaff;margin-right:auto}
 .report img{width:1.5cqw;height:1.5cqw;image-rendering:pixelated;margin-right:.6cqw;vertical-align:-.2cqw}
-.report small{flex-basis:100%}
-dialog .option span:nth-child(3){color:#ffbf45}
-dialog .option span img{width:auto;height:1.7cqw;vertical-align:-.45cqw;image-rendering:pixelated}
-dialog .report~.option{padding:.8cqw 1.45cqw;margin:.7cqw 0}
+.report i{flex-basis:100%}
+.report .hull{width:4.4cqw;height:2.4cqw;object-fit:contain;vertical-align:middle}
+dialog .report~.option,dialog .guide~.option{padding:.8cqw 1.45cqw;margin:.7cqw 0}
 dialog header,dialog .slots{display:flex;align-items:center;justify-content:space-between;gap:.6cqw}
 dialog .slots{display:grid;grid-template-columns:7cqw repeat(3,minmax(0,1fr));margin:1cqw 0}
 dialog .slots b{grid-row:1;align-self:start;color:#ffbf45;font-size:1.35cqw}
-dialog .slots button{display:grid;grid-template-columns:4cqw 1fr;column-gap:.45cqw;align-items:center;font-size:1.16cqw;text-align:left;white-space:nowrap;padding:.7cqw .45cqw}
-dialog .slots img{grid-row:1/3}
+dialog .slots button{display:grid;grid-template-columns:6.4cqw 1fr;column-gap:.45cqw;align-items:center;font-size:1.16cqw;text-align:left;white-space:nowrap;padding:.7cqw .45cqw}
+dialog .slots img{grid-row:1/3;width:6.4cqw;height:4.2cqw;object-fit:contain;image-rendering:pixelated}
 dialog .slots small,dialog section small{display:block;font-size:1.2cqw;line-height:1.6}
 dialog .slots button[aria-pressed=true] small{color:#18113a}
 dialog .active{color:#62ffad}
@@ -64,8 +85,42 @@ dialog header small{flex:1;text-align:center}
 #roster footer small{flex:1}
 dialog .slots [aria-pressed=true] .stat{filter:brightness(.15)}
 #roster footer button small{display:block;color:#fff0cd}
-#feed,#fit{background:#20354b}
-#fit{border-color:#ffbf45}
+.guide{display:flex;gap:2cqw;align-items:center;justify-content:space-between;color:#fff0cd;font-size:1.85cqw;border-bottom:.25cqw solid #ff99dc;padding-bottom:1cqw}
+.guide button{flex:none;color:#ffbf45;border-color:#ffbf45;font-size:1.5cqw}
+.refuse{animation:refuse .4s linear!important}
+.refuse .guide{border-color:#ff4965}
+.refuse .guide span::before{content:'Not yet. '}
+@keyframes refuse{15%,55%{translate:-.7cqw}35%,75%{translate:.7cqw}}
+.still .refuse{animation:none!important}
+.intel section{display:grid;grid-template-columns:7cqw 1fr;gap:1.6cqw;align-items:center;margin:.4cqw 0;padding:.45cqw 1.4cqw;background:#20354b}
+.intel section>img{width:4cqw;height:4cqw;justify-self:center;object-fit:contain;image-rendering:pixelated}
+.intel section>img.foe{width:7cqw;height:5cqw;transform:scaleX(-1)}
+.intel{max-height:93dvh;width:86%}
+.intel.many section{margin:.3cqw 0;padding:.2cqw 1.4cqw;line-height:1.1}
+.intel h2{margin-bottom:.6cqw}
+.intel footer{margin:.7cqw 0 0;padding-top:.7cqw}
+.intel b{color:#ffbf45;font-size:1.85cqw}
+.intel p{margin:.2cqw 0 0}
+.intel .helps{color:#64ffad}
+.intel .helps img{width:1.4cqw;height:1.4cqw;margin-right:.7cqw;vertical-align:-.15cqw;image-rendering:pixelated}
+#roster footer{height:7.6cqw;box-sizing:border-box}
+#roster footer>button{flex:none;width:15cqw}
+#roster footer>button{background:#20354b}
+#combine:enabled,#undo{border-color:#ffbf45}
+dialog .slots button[aria-pressed=true]:disabled{opacity:1}
+#roster footer button small{white-space:nowrap;font-size:1.3cqw}
+dialog .slots b small{color:#fff0cd;font-size:1.2cqw}
+dialog .slots i{border:2px dashed #2b4058;min-height:4.6cqw;box-sizing:border-box}
+#info{min-width:9.5cqw}
+#bonuses div{display:flex;gap:.8cqw;align-items:center;background:#20354b;margin:.6cqw 0;padding:.7cqw 1.2cqw}
+#bonuses div img{width:4.4cqw;height:3.2cqw;object-fit:contain;image-rendering:pixelated}
+#bonuses div p{margin:0}
+#bonuses div p span{display:block}
+#bonuses div>span{flex:none;display:flex;gap:.8cqw;width:14.8cqw}
+#bonuses ul{list-style:none;margin:1.2cqw 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.7cqw 1.6cqw;font-size:1.4cqw}
+#bonuses li{display:flex;gap:.8cqw}
+#bonuses li b{color:#ffbf45}
+#bonuses li img{flex:none;width:2.4cqw;height:1.8cqw;object-fit:contain;image-rendering:pixelated}
 #captains .option{margin:.55cqw 0;padding:.75cqw 1cqw;gap:1cqw}
 #captains .option i{display:flex;flex:none;width:12cqw;gap:.4cqw}
 #captains .option img{width:3.6cqw;height:3.3cqw;object-fit:contain;image-rendering:pixelated}
@@ -83,60 +138,105 @@ dialog .slots [aria-pressed=true] .stat{filter:brightness(.15)}
 #captains p{margin:.6cqw 0 0;line-height:1.35}
 #captains footer{margin-top:.6cqw}
 #captains footer button{background:#a92122}
+.graduate #home{background:#20354b}
 #more{display:block;color:#fff0cd;margin-top:.25cqw;width:100%;text-align:center}
-dialog .slots img{object-fit:contain;width:4cqw;height:3.3cqw;image-rendering:pixelated}
-button.target{outline:.32cqw solid #ff99dc;outline-offset:-.3cqw;border-radius:.9cqw;box-shadow:0 0 0 .22cqw #351534;animation:signal 1s ease-in-out infinite alternate}
-button.urge:enabled{border-radius:.3cqw;animation:signal 1s ease-in-out infinite alternate}
+button.target,button.target:hover:enabled{outline:.32cqw solid #ff99dc;outline-offset:-.3cqw;border-radius:.9cqw;box-shadow:0 0 0 .22cqw #351534;animation:signal 1s ease-in-out infinite alternate}
 @keyframes signal{to{box-shadow:inset 0 0 1.6cqw #ff99dc,0 0 1.1cqw #ff99dc}}
-@media(prefers-reduced-motion:reduce){button.target,button.urge:enabled,dialog[open],dialog[open]::backdrop{animation:none}}
-#mixer{width:53%}
-#mixer label{display:grid;grid-template-columns:9cqw 1fr;align-items:center;margin:2.2cqw 0}
-#mixer input{width:100%;accent-color:#62ffad;cursor:pointer}
-#mixer button{padding:.8cqw 1.6cqw}
-#pause{width:63%;line-height:1.55}
+.still :is(button.target,dialog[open]),.still dialog[open]::backdrop{animation:none}
+/* Menus share the look of the title: pixel letters, and an arrow on the marked row. */
+nav :is(button,label),#title #off button{font:1.7cqw/1.5 menu,monospace;text-transform:uppercase;text-align:left;padding:.55cqw 1cqw .55cqw 3.4cqw;background:none;border:0;color:#fff0cd;outline:0;box-shadow:none;position:relative}
+dialog nav :is(button:focus,label:focus-within),#title #off button:focus{color:#ffbf45;outline:0;box-shadow:none}
+nav :is(button:focus,label:focus-within)::before,#title #off button:focus::before{content:'';position:absolute;left:.9cqw;top:calc(50% - .5em);width:.6em;height:1em;background:#ffbf45;clip-path:polygon(0 0,34% 0,34% 20%,67% 20%,67% 40%,100% 40%,100% 60%,67% 60%,67% 80%,34% 80%,34% 100%,0 100%)}
+dialog nav button[aria-pressed=true]{background:none;color:#fff0cd}
+dialog nav button[aria-pressed=true]:focus{color:#ffbf45}
+#mixer{width:66%}
+#mixer nav{display:grid;gap:.5cqw}
+#mixer nav>*{display:grid;grid-template-columns:23cqw 1fr 6cqw;align-items:center;gap:1cqw}
+#mixer b{font-weight:400;color:#5feaff}
+#mixer label b{text-align:right}
+#mixer.muted label{opacity:.45}
+#mixer input{appearance:none;width:100%;height:1.7cqw;margin:0;cursor:pointer;outline:0!important;box-shadow:none!important;background:linear-gradient(90deg,#62ffad var(--v),#2a2350 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(5% - .25cqw),#0000 0 5%);mask:repeating-linear-gradient(90deg,#000 0 calc(5% - .25cqw),#0000 0 5%)}
+#mixer input::-webkit-slider-thumb{appearance:none;width:1px;height:1.7cqw}
+#mixer input::-moz-range-thumb{width:1px;height:1.7cqw;border:0;background:none}
+#pause{width:70%;line-height:1.45}
+#pause[open]{display:grid;grid-template-columns:25cqw 1fr;column-gap:1.4cqw}
+#pause>:is(h2,p){grid-column:1/3;margin-bottom:.8cqw}
+#pause nav{display:grid;align-content:start;margin-top:.6cqw}
+.keys{list-style:none;margin:1.2cqw 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.7cqw 1cqw;align-content:start;white-space:nowrap}
+.keys b{display:inline-block;min-width:3cqw;margin-right:.9cqw;padding:0 .6cqw;text-align:center;color:#ffbf45;border:2px solid #48627e;box-sizing:border-box}
+.pad .keys:not(.buttons),html:not(.pad) .buttons,.learning .later{display:none}
+#pause #saveStatus{color:#5feaff}
 #pause #summary{color:#ffbf45;white-space:pre-line}
-#pause footer button:first-child{background:#204444;border-color:#62ffad}
+#title{width:min(100vw,177.68dvh);max-width:none;max-height:none;height:min(56.28vw,100dvh);padding:0;border:0;border-image:none;overflow:hidden;background:#09072c}
+#title canvas{position:absolute;inset:0;height:100%}
+#title #aim{position:absolute;left:11.6cqw;top:25.4cqw;width:29cqw;margin:0;font:1.7cqw/1.35 menu,monospace;color:#5feaff;text-shadow:.2cqw .2cqw 0 #09072c}
+#title nav{position:absolute;left:7cqw;top:31cqw;display:grid;justify-items:start;gap:.3cqw}
+@font-face{font-family:menu;src:url("menu.woff2")}
+#title nav button,#title #off button{font-size:2.4cqw;padding:.3cqw 1cqw .3cqw 4.6cqw;text-shadow:.25cqw .25cqw 0 #09072c}
+#title :is(nav,#off) button:focus::before{left:1.8cqw}
+#title nav small{font-size:1.5cqw;color:#5feaff;margin-left:1.6cqw}
+#title #notice{position:absolute;left:11.6cqw;bottom:3cqw;margin:0;color:#ff9a8d}
+#title #off{display:none;position:absolute;left:7cqw;top:31cqw;justify-items:start;gap:1.4cqw;font:2.4cqw/1.5 menu,monospace;text-shadow:.25cqw .25cqw 0 #09072c}
+#title #off p{margin:0 0 0 4.6cqw;max-width:27cqw}
+#title.off #off{display:grid}
+#title.off :is(nav,#aim){display:none}
 .pad :is(button,input):focus,dialog :is(button,input):focus-visible{outline:3px solid #fff9a6;outline-offset:-3px;box-shadow:inset 0 0 0 5px #10192a}
+main>.press{border-radius:1cqw}
+/* A mouse shows no ring on a choice that opened by itself, and no hover until it moves. */
+.mouse:not(.pad) dialog:not(#title) :is(button,input):focus-visible:not(.target){outline:none;box-shadow:none}
+.mouse:not(.pad) main>button:focus-visible:not(.target){outline:none;box-shadow:none}
+.option.target,.option.target:hover:enabled{outline:none;border-color:#ff99dc;border-radius:0;box-shadow:none;animation:none}
+.option.target:hover:enabled,.option.target:focus-visible{outline:3px solid #fff9a6;outline-offset:-3px}
+.parked dialog button:hover:enabled:not(.target){outline:none}
 main>button:focus-visible{outline-color:#fff9a6;box-shadow:inset 0 0 0 6px #10192a}
 @media(max-width:950px),(max-height:520px){
   dialog,#pause,#mixer{width:93%;max-height:91dvh;font-size:max(15px,1.9cqw)}
   dialog small,dialog .slots small,dialog section small,dialog .slots b{font-size:max(12px,1.5cqw)}
   dialog .slots button,dialog .slots small{font-size:1.46cqw}
-  dialog h2{font-size:max(17px,2.4cqw)}
+  dialog h2{font-size:max(12px,1.8cqw)}
   dialog button{min-height:32px}
   dialog .scene{height:11dvh;object-fit:cover}
-  #mixer label{grid-template-columns:6em 1fr}
+  #mixer,#pause{width:93%}
   #captains .option b{min-width:17.6cqw}
   #captains [data-challenge]{padding:.15cqw 1cqw}
   dialog #captains :is(.option,footer) small{font-size:max(14px,1.5cqw)}
 }
 @media(max-width:950px),(max-height:520px){
-  dialog:has(#roster){max-height:96dvh;padding:1.2cqw 1.8cqw}
+  dialog:has(#roster){max-height:98dvh;border-width:2.6cqw;padding:0}
   dialog:has(#roster) button{min-height:0}
   dialog:has(#roster) header, #roster footer{font-size:1.9cqw}
-  dialog header h2{font-size:2.4cqw}
+  dialog header h2{font-size:1.8cqw}
   dialog header small,#roster footer small,#roster .line small{font-size:1.65cqw}
   #roster .slots b{font-size:1.45cqw}
 }
 </style>
-<main><canvas width="1672" height="941" aria-label="Flare Tug. Left and right select a group. P pauses the game. V mutes audio. T starts or skips training. E opens the escort drill and C picks a captain on wave 1. G sends a matching ship as an escort from wave 2. M manages the fleet. Space takes the next step. L fights early and S opens the shop. Hold with 1 to 4, respin with R, toggle speed with F."></canvas>
+<main><canvas width="1672" height="941" aria-label="Flare Tug. Keys 1 to 4 or left and right pick a ship. R respins the others. Space takes the next step. G sends an escort against a stalker or calls it back. M opens the fleet and S the shop. L fights early. P pauses the game, F changes the speed and V mutes audio. T skips the tutorial. C picks a captain on wave 1."></canvas>
 <output aria-live="polite"></output><dialog aria-label="Fleet upgrades"></dialog>
 <dialog id="mixer" aria-labelledby="audioTitle">
-<header><h2 id="audioTitle">AUDIO</h2><button id="mute">Mute [V]</button></header>
-<label>Music<input type="range" name="music" min="0" max="100"></label>
-<label>Effects<input type="range" name="effects" min="0" max="100"></label>
-<label>Voice<input type="range" name="voice" min="0" max="100"></label>
-<button id="closeMixer">Back to game</button>
+<h2 id="audioTitle">SETTINGS</h2>
+<nav>
+<button id="mute">Sound<b></b></button>
+<label>Music<input type="range" name="music" min="0" max="100" step="5"><b></b></label>
+<label>Effects<input type="range" name="effects" min="0" max="100" step="5"><b></b></label>
+<label>Voice<input type="range" name="voice" min="0" max="100" step="5"><b></b></label>
+<button id="screen">Fullscreen<b></b></button>
+<button id="motion">Reduce motion<b></b></button>
+<button id="closeMixer">Back</button>
+</nav>
 </dialog>
 <dialog id="pause" aria-labelledby="pauseTitle">
 <h2 id="pauseTitle">PAUSED</h2>
 <p id="summary"></p>
-<p><small id="saveStatus"></small></p>
-<p>Space&nbsp;next&nbsp;step · ←&nbsp;→&nbsp;select · 1–4&nbsp;hold · R&nbsp;respin · G&nbsp;send&nbsp;escort · L&nbsp;fight&nbsp;now</p>
-<p>M&nbsp;fleet · S&nbsp;shop · F&nbsp;speed · V&nbsp;mute</p>
-<p><small>D-pad move · A select · B back · X respin/fight now · Y send escort</small></p>
-<p><button id="captain">Captain</button> <button id="learn">Tutorial</button> <button id="drill">Escort drill</button></p>
-<footer><button id="resume">Resume run</button><button id="restart">New run</button></footer>
+<p id="saveStatus"></p>
+<nav><button id="resume">Resume</button><button id="tune">Settings</button><button id="captain">Change captain</button><button id="learn">Skip tutorial</button><button id="restart">New run</button><button id="leave">Main menu</button></nav>
+<ul class="keys"><li><b>Space</b>Next step</li><li><b>1–4</b>Pick</li><li><b>M</b>Fleet</li><li><b>S</b>Shop</li><li><b>F</b>Speed</li><li><b>V</b>Mute</li><li class="later"><b>R</b>Respin</li><li class="later"><b>G</b>Send escort</li><li class="later"><b>L</b>Fight now</li></ul>
+<ul class="keys buttons"><li><b>A</b>Select</li><li><b>B</b>Back</li><li><b>D-pad</b>Move</li><li class="later"><b>X</b>Respin</li><li class="later"><b>Y</b>Send escort</li></ul>
+</dialog>
+<dialog id="title" aria-label="Main menu"><canvas width="418" height="235" aria-hidden="true"></canvas>
+<p id="aim">Bring your tug through 9 waves.</p>
+<nav><button>Tutorial</button><button>Play<small></small></button><button>Settings</button><button>Quit</button></nav>
+<p id="notice"></p>
+<div id="off"><p></p><button>Main menu</button></div>
 </dialog></main>
 <script>/* game */</script>
 </html>

@@ -1,9 +1,11 @@
-const waveCount=9,lessonSeed=204;
+const waveCount=9,lessonSeed=5154,lessonWaves=3;
+// The rolls of the tutorial for each spin of waves 1 and 2. A second row is what the respin brings.
+const lessonRolls=[[[[1,1,0,2]],[[3,0,2,4]]],[[[2,3,2,0],[2,2,2,1]],[[3,1,3,0]]]];
 // Simulation runs at 30 Hz. Reel draws are independent of frame rate and battle length.
 // Type 5 is a wild on the reels and the raider hull in battle. Hull 6 is the tug.
 const types=['Fighter','Bomber','Frigate','Engineer','Carrier',,,'Warden','Snare','Prospector'];
 const evolved=['Interceptor','Siege wing','Dreadnought','Foundry','Mothership',,,'Bastion','Grappler','Excavator'];
-const jobs=['Rapid laser fire','Missiles deal splash damage','Heavy railgun','Repairs hull after battle','Launches drones',,,
+const jobs=['Rapid laser fire','Missiles hit whole groups','Slow, heavy shots','Repairs hull after battle','Sends small drones to attack',,,
   'Enemy shots deal 2 less damage','Slows the nearest enemy by 40%','Earns 1 CR after each win'];
 const guns=[
   {cool:13,damage:2,speed:45},{cool:48,damage:6,speed:22},{cool:30,damage:6,speed:55},{cool:38,damage:2,speed:36},{cool:51,damage:8,speed:17},,,
@@ -18,37 +20,39 @@ function random(seed){
 }
 const paths=[
   [['Ace','Nearly 2× fire rate.'],['Wing leader','+1 drone per shot.']],
-  [['Demolition','2× blast radius.'],['Torpedo','2× direct and splash damage.']],
-  [['Lancer','Railgun also hits the ship behind. 2× damage against bosses.'],['Barrage','+50% fire rate.']],
-  [['Medic','+2 hull after battle. While active, breaches cost 1 less hull.'],['Armorer','While active, all ships deal +25% damage.']],
-  [['Hive','+3 drones per salvo.'],['Reactor','Drone hits cut launch cooldown by 0.17s.']],,,
-  [['Rampart','Blocks every boarding pod for 2 armor.'],['Reflector','Fires back at 4× damage after each enemy shot.']],
+  [['Demolition','Explosions are 2× wider.'],['Torpedo','Missiles deal 2× damage.']],
+  [['Lancer','Shots also hit the ship behind. 2× damage against bosses.'],['Barrage','+50% fire rate.']],
+  [['Medic','+2 hull after battle. While it flies, enemies that get through cost 1 less hull.'],['Armorer','While it flies, all ships deal +25% damage.']],
+  [['Hive','+3 drones per launch.'],['Reactor','Every drone hit brings the next launch 0.17s closer.']],,,
+  [['Rampart','Blocks the boarding pod and loses 2 armor.'],['Reflector','Fires back at 4× damage after each enemy shot.']],
   [['Net','Holds 1 more enemy.'],['Crusher','Held enemies take +25% damage.']],
   [['Broker','+2 CR after each win.'],['Privateer','+5% damage per CR held at launch, up to +100%.']]
 ];
 const equipment=[
-  ['Mine racks','Drone hits drop mines that deal 25% damage to nearby enemies.'],
-  ['Salvage coil','Mine hits and missile impacts speed up carrier launches by up to 70%.'],
-  ['Beacon','Last reel wild on each wave’s first spin.'],
-  ['Afterburner','+1 respin per spin.'],
-  ['Hangar','Frigates launch 1 drone per shot.'],
-  ['Distress call','More carriers on the reels.'],
+  ['Drone mines','Drones drop a mine on every hit. Mines hurt all enemies nearby.'],
+  ['Quick launch','Mines and missiles that hit make carriers launch faster.'],
+  ['Wild ship','In every wave, the 4th ship of your first spin counts as any kind.'],
+  ['Extra respin','2 respins per spin instead of 1.'],
+  ['Frigate drones','Frigates launch 1 drone with every shot.'],
+  ['More Carriers','Carriers turn up more often in your spins.'],
   ['Repair crew','+1 hull after each wave.'],
-  ['Overdrive','All ships fire up to 25% faster.'],
-  ['Breacher shells','Bomber and frigate hits ignore armor and break 2 plates.'],
-  ['Chain lasers','Fighter hits jump to a second enemy for 50% damage.'],
-  ['Bounty board','Destroyed bosses and specialists pay 3 CR.'],
-  ['Comms array','Faction bonuses need 1 less point.']
+  ['Overdrive','All ships fire about 20% faster.'],
+  ['Armor breakers','Bombers and frigates ignore armor and break shields twice as fast.'],
+  ['Chain lasers','Fighter shots jump to a second enemy for half damage.'],
+  ['Bounties','+3 CR for each boss and special enemy you destroy.'],
+  ['Better pay','+2 CR after each win.']
 ];
-// Waves 4-6 and 7-9 each follow a chosen route. Every route has one threat and one reward.
+// The first offers of a run hold only equipment that needs no other knowledge.
+const plainGear=[2,3,5,6,7,11];
+// Waves 4-6 and 7-9 each have one danger and one reward, picked by the player.
 const routes=[
-  ['Relay Belt','Boarding pods every wave','+1 spin per wave'],
-  ['Glass Shoals','Glass plates absorb the first hits on every enemy','A salvaged ship joins each wave'],
-  ['Silent Reach','A stalker every wave. Only an escort stops it','+2 CR per wave']
+  ['Boarding pods','A pod switches off 1 ship in every fight','+1 spin every wave'],
+  ['Shielded raiders','Shields absorb the first hits on every enemy','A free ship after every wave'],
+  ['Stalkers','1 comes every wave. Only an escort stops it','+2 CR every wave']
 ];
 // A captain's own ship takes the place of every carrier: on the reels, in the shop and as the jackpot bonus.
 const captains=[
-  {name:'Tug captain',fleet:[0,0,2],star:4,power:1,rule:'Jackpots add a carrier'},
+  {name:'Tug captain',fleet:[0,0,2],star:4,power:1,rule:'3 of a kind adds a carrier'},
   {name:'Squadron leader',fleet:[0,0,3],star:0,power:1,rule:'Fighters replace carriers'},
   {name:'Bombardier',fleet:[1,1,2],star:1,power:2,rule:'Bombers replace carriers · Bomber damage 2×'},
   {name:'Commodore',fleet:[2,2,1],star:2,power:1.15,rule:'Frigates replace carriers · Frigate damage +15%'}
@@ -57,12 +61,12 @@ const captains=[
 const dangers=['Standard rules','Enemy hull +10%','Shop prices +1 CR','Enemy speed +10%','Start hull 8'];
 // A challenge fixes the captain, the danger and the seed, and changes one rule.
 const challenges=[
-  {name:'Pairs only',rule:'Single ships from the reels do not join',captain:0,danger:1,seed:20,pairs:true},
-  {name:'Arsenal',rule:'4 pieces of equipment. Enemy hull +75%',captain:1,danger:1,seed:35,perks:[9,0,7,8],toughness:1.75},
+  {name:'Pairs only',rule:'Only 2 or more of a kind join',captain:0,danger:1,seed:10,pairs:true},
+  {name:'Arsenal',rule:'4 pieces of equipment. Enemy hull +75%',captain:1,danger:1,seed:22,perks:[9,0,7,8],toughness:1.75},
   {name:'Swarm season',rule:'Every wave without a boss is a swarm',captain:2,danger:3,seed:36,swarms:true},
-  {name:'Ghost fleet',rule:'Stalkers in every wave from wave 2',captain:1,danger:2,seed:46,ghosts:true},
-  {name:'Short supply',rule:'Each wave adds 1 spin. Start with 30 CR',captain:3,danger:1,seed:45,spins:1,credits:30},
-  {name:'Most wanted',rule:'A specialist in every wave without a boss',captain:0,danger:3,seed:7,wanted:true}
+  {name:'Ghost fleet',rule:'Stalkers in every wave from wave 2',captain:1,danger:2,seed:3,ghosts:true},
+  {name:'Short supply',rule:'Each wave adds 1 spin. Start with 20 CR',captain:3,danger:1,seed:45,spins:1,credits:20},
+  {name:'Most wanted',rule:'A special enemy in every wave without a boss',captain:0,danger:3,seed:7,wanted:true}
 ];
 const law=run=>challenges[run.challenge]||{};
 const starOf=run=>captains[run.captain].star;
@@ -73,7 +77,7 @@ function retired(run,id){
 }
 const enlist=(run,type)=>type===4?starOf(run):run.design!==null&&retired(run,run.design)===type?run.design:type;
 // The choice opens after wave 1.
-function draftOpen(run){return run.wave===1&&run.design===null}
+function draftOpen(run){return run.wave===1&&run.design===null&&!run.lesson}
 function draft(run,id){
   if(!draftOpen(run)||!designs.includes(id))return false;
   if(run.bias===retired(run,id))run.bias=id;
@@ -82,7 +86,8 @@ function draft(run,id){
 }
 function gear(run,id){
   const [name,effect]=equipment[id];
-  return [name,effect.replace('carrier',types[starOf(run)].toLowerCase())];
+  const star=types[starOf(run)].toLowerCase();
+  return [name.replace('Carriers',types[starOf(run)]+'s'),effect.replace(/(c)arriers/i,(_,c)=>(c==='C'?types[starOf(run)]:star)+'s')];
 }
 function routeOf(run){return run.wave>3?run.routes[Math.floor((run.wave-4)/3)]:null}
 function routeChoices(run){
@@ -95,21 +100,14 @@ function pickRoute(run,id){
   return true;
 }
 function salvaged(run){return enlist(run,Math.floor(random(run.seed*31+run.wave*977)()*5))}
-// Beacon, Afterburner and Distress call
-const reelGear=[2,3,5];
 function options(run){
-  // Salvage coil needs carriers, Hangar needs frigates and Chain lasers need fighters
+  // Quick launch needs carriers, Frigate drones need frigates and Chain lasers need fighters
   const met=type=>type===4?starOf(run)===4:run.design===null||retired(run,run.design)!==type||run.fleet.some(s=>s.type===type);
   const user={1:4,4:2,9:0};
-  const pool=equipment.map((_,i)=>i).filter(i=>!run.perks.includes(i)&&(!(i in user)||met(user[i])));
+  const pool=equipment.map((_,i)=>i).filter(i=>!run.perks.includes(i)&&(run.wave>3||plainGear.includes(i))&&(!(i in user)||met(user[i])));
   const rand=random((run.seed+17)*503+run.wave*293);
   const picks=[];
   while(pool.length&&picks.length<3)picks.push(pool.splice(Math.floor(rand()*pool.length),1)[0]);
-  // The first offer of a run always has one that changes the reels.
-  if(run.wave===2&&!picks.some(i=>reelGear.includes(i))){
-    const spare=reelGear.filter(i=>pool.includes(i));
-    if(spare.length)picks[2]=spare[Math.floor(rand()*spare.length)];
-  }
   return picks;
 }
 // Waves 5 and 7 end with an event. A run meets two of the three, in an order set by its seed.
@@ -138,13 +136,13 @@ function deals(run){
     {name:'Answer the signal',cost:'+'+raiders+' enemies next wave',gain:'+7 CR',available:true,
       apply(){run.raid=run.wave+1;run.credits+=7}},
     {name:'Lend a ship',cost:second?'Lose '+second.name:'No second ship',gain:'+3 spins next wave',available:!!second,
-      apply(){run.fleet.splice(second.slot,1)},arrive(){run.spins+=3}}
+      apply(){vacate(run,second.slot)},arrive(){run.spins+=3}}
   ];
   const best=first.s,xp=Math.round(might(best)/1.4),lost=run.perks[Math.floor(random(run.seed*53+run.wave)()*run.perks.length)];
   return [
     {name:'Overhaul',cost:'−6 CR',gain:first.name+' +'+Math.round(55*xp/might(best))+'% damage',available:run.credits>=6,
       apply(){run.credits-=6;best.xp=(best.xp||0)+xp}},
-    {name:'Swap parts',cost:lost===undefined?'No equipment to swap':'Lose '+gear(run,lost)[0],gain:gained,available:lost!==undefined&&part!==undefined,
+    {name:'Swap equipment',cost:lost===undefined?'No equipment to swap':'Lose '+gear(run,lost)[0],gain:gained,available:lost!==undefined&&part!==undefined,
       apply(){run.perks.splice(run.perks.indexOf(lost),1,part)}}
   ];
 }
@@ -159,18 +157,12 @@ function settle(run,index){
 function start(seed,captain=0,danger=1,challenge=null){
   if(challenge!==null)({seed,captain,danger}=challenges[challenge]);
   const {perks=[],credits=5,spins=2}=law({challenge});
-  return {seed,captain,danger,challenge,escort:null,escortCarrier:false,rescue:false,credits,spins,draws:0,rerolls:0,stock:[],bias:null,wave:1,hull:danger>4?8:12,kills:0,jackpots:0,feats:{},perks:[...perks],branches:{},routes:[null,null],raid:0,design:null,fleet:captains[captain].fleet.map(type=>({type,rank:1}))};
-}
-// Fixed mid-run position with one stalker on the way. Both choices use ordinary recruitment and combat.
-function escortPractice(){
-  const run=start(132);
-  run.wave=4;run.hull=2;run.spins=1;run.rerolls=1;
-  run.fleet=[2,1,0,4].map((type,i)=>({type,rank:i===0?2:1}));
-  run.branches={0:0,2:0};
-  return {run,row:spinCost(run)};
+  return {seed,captain,danger,challenge,escorts:[],credits,spins,draws:0,rerolls:0,stock:[],bias:null,wave:1,hull:danger>4?8:12,kills:0,jackpots:0,feats:{},perks:[...perks],branches:{},routes:[null,null],raid:0,design:null,fleet:captains[captain].fleet.map(type=>({type,rank:1}))};
 }
 // Equipment that changed a reel is noted in signs under the number of that reel.
 function drawReels(run,old=[],held=[],attempt=1,signs={}){
+  const script=run.lesson&&lessonRolls[run.wave-1]?.[run.draws-1]?.[old.length?1:0];
+  if(script)return [...script];
   const rand=random((run.seed*7919+run.wave*1013+Math.max(0,run.draws-1)*8191+old.length*3433*attempt)>>>0);
   // 4 stands for the captain's ship
   const bag=[0,0,0,1,1,2,2,3,3,4],symbol=type=>type===run.bias?type:enlist(run,type);
@@ -207,16 +199,19 @@ function spinCost(run,old=[],held=[],signs){
   return row;
 }
 function nextWave(run){
-  const relay=Number(routeOf(run)===0);
-  run.escort=null;run.escortCarrier=false;run.wave++;run.spins=Math.min(4,run.spins+(law(run).spins||2))+relay;
+  run.escorts=[];run.wave++;
+  for(const s of run.fleet)delete s.stand;
+  // The pod route pays 1 spin in each of its waves.
+  run.spins=Math.min(4,run.spins+(law(run).spins||2))+Number(routeOf(run)===0);
   run.draws=run.rerolls=0;run.stock=[];run.tow=null;
 }
 function hireType(run){return enlist(run,(run.seed+run.wave)%5)}
 function offers(run){
-  const id=options(run)[0],type=hireType(run);
+  // A bought upgrade keeps its row until the next wave.
+  const id=run.stock.includes(4)?run.perks.at(-1):options(run)[0],type=hireType(run);
   const list=[
     ['Hire '+types[type],4,jobs[type]],
-    ['Tune reels',5,'More '+types[type]+' symbols this run. Replaces previous tuning.'],
+    ['More '+types[type]+'s',5,'More of them in your spins this run.'+(run.bias===null||run.bias===type?'':' '+types[run.bias]+'s go back to normal.')],
     ['Repair',3,'+3 hull.'],
     ['Buy spin',4,'+1 spin.']
   ];
@@ -225,12 +220,15 @@ function offers(run){
     list.push([name,7,effect]);
   }
   const extra=Number(run.danger>2);
-  return list.map(([name,cost,desc],i)=>({name,cost:cost+extra,desc,available:
-    run.credits>=cost+extra&&!run.stock.includes(i)&&!(i===2&&run.hull===12)&&!(i===1&&run.bias===type)}));
+  return list.map(([name,cost,desc],i)=>{
+    const price=cost+extra,bought=run.stock.includes(i);
+    const why=i===2&&run.hull===12?'Your hull is full':i===1&&run.bias===type?'You have this':'';
+    return {name,cost:price,desc,bought,why,available:!bought&&!why&&run.credits>=price};
+  });
 }
 function earnings(run){
   const bank=Math.min(2,run.spins);
-  return {bank,pay:3+bank*2+Number(run.wave%3===0)*2+(routeOf(run)===2?2:0)};
+  return {bank,pay:3+bank*2+Number(run.wave%3===0)*2+(routeOf(run)===2?2:0)+(run.perks.includes(11)?2:0)};
 }
 // Credits from the Prospectors that are still active when the battle is won
 function mining(units){return units.reduce((n,s)=>n+(s.type===9&&s.armor?1+(s.path===0?2:0):0),0)}
@@ -257,96 +255,135 @@ function buy(run,i){
   if(i===4)run.perks.push(options(run)[0]);
   return true;
 }
-function prize(row,index,turn=false){
+function prize(row,index){
   const type=row[index]===5?row.find(v=>v!==5):row[index];
-  const matches=row.filter(v=>v===type||v===5).length;
-  const count=turn&&matches>=2?matches-1:matches;
+  const count=row.filter(v=>v===type||v===5).length;
   return {type,count,bonus:count>=3};
 }
 function title(ship){return (ship.rank===1?types:evolved)[ship.type]+(ship.rank>2?' Mk '+ship.rank:'')}
 const berths=6;
-// Name, members, bonus at 3 points and bonus at 10 points
+// Name, members, bonus at 3 levels and bonus at 10 levels
 const factions=[
-  ['Swarm','Fighters & carriers','+1 drone per salvo','Fire up to 15% faster'],
-  ['Battery','Bombers & frigates','+40% damage','Leftover damage hits the next enemy'],
-  ['Guild','Engineers','Restore 2 armor per active ship every 3s','Disabled ships return once with half armor']
+  ['Swarm','Fighters & carriers','+1 drone per shot','They fire about 10% faster'],
+  ['Battery','Bombers & frigates','They deal +40% damage','Leftover damage hits the next enemy'],
+  ['Guild','Engineers','All ships regain 2 armor every 3s','Lost ships return once with half armor']
 ];
 const allegiance=[0,1,1,2,0,,,2,1,0];
 function members(run,i){
   return run.design!==null&&allegiance[run.design]===i?factions[i][1].replace(' & ',', ')+', '+types[run.design].toLowerCase()+'s':factions[i][1];
 }
-// Points a faction needs for its first and second bonus
-const needed=(run,level=1)=>(level>1?10:3)-Number(run.perks.includes(11));
-const active=(run,faction,points=cohesion(run),level=1)=>points[faction]>=needed(run,level);
+// Ship levels a faction needs for its first and second bonus
+const needed=(level=1)=>level>1?10:3;
+const active=(run,faction,points=cohesion(run),level=1)=>points[faction]>=needed(level);
 function cohesion(run){
   const points=[0,0,0];
   for(const s of run.fleet.slice(0,berths))points[allegiance[s.type]]+=s.rank;
   return points;
+}
+// The first reserve ship fills an empty place in the fight. Without a reserve the last ship does. Nobody else moves.
+function closeRanks(places){
+  for(let i=0;i<Math.min(berths,places.length);i++)if(!places[i]){
+    const reserve=places.findIndex((s,n)=>s&&n>=berths),from=reserve<0?places.findLastIndex(Boolean):reserve;
+    if(from>i)[places[i],places[from]]=[places[from],undefined];
+  }
+  return places.filter(Boolean);
+}
+// Takes a ship out of the fleet.
+function vacate(run,slot){
+  const places=[...run.fleet],[ship]=places.splice(slot,1,undefined);
+  run.fleet=closeRanks(places);
+  return ship;
 }
 function swapShips(run,a,b){
   if(!run.fleet[a]||!run.fleet[b]||a===b)return false;
   [run.fleet[a],run.fleet[b]]=[run.fleet[b],run.fleet[a]];
   return true;
 }
-// A spare ship can give a working part to an active ship. The fleet carries one part at a time.
-const parts=[,{name:'warhead',effect:'First shot hits a group'},{name:'shield plate',effect:'Blocks 1 shot, then fires'}];
-// Bombers and Prospectors give a warhead. Frigates, Wardens and Snares give a plate.
+// Ship a goes into ship b, or the other way round. The weaker one is always used up, and the later one of two equals.
+const parts=[,{name:'warhead',effect:'Its first shot hits a group'},{name:'shield plate',effect:'It stops the first hit and shoots back'}];
+// Bombers and Prospectors bring a warhead. Frigates, Wardens and Snares bring a plate.
 const donated={1:1,9:1,2:2,7:2,8:2};
 const partOf=ship=>donated[ship?.type];
 const warheadReach=155,warheadPower=6;
-function fitPart(run,donor,target){
-  const ship=run.fleet[target],part=partOf(run.fleet[donor]);
-  if(!part||!ship||donor===target||target>=berths)return false;
-  for(const s of run.fleet)delete s.part;
-  ship.part=part;
-  // Blocked damage counts for one ship only.
-  if(part===2)delete run.feats[2];
-  run.fleet.splice(donor,1);
-  return true;
+function pairUp(run,a,b){
+  const [x,y]=[a,b].map(i=>run.fleet[i]);
+  if(!x||!y||a===b)return null;
+  const [donor,target]=might(x)<might(y)||might(x)===might(y)&&a>b?[a,b]:[b,a];
+  const ship=run.fleet[target],before=might(ship);
+  return {donor,target,damage:Math.round(55*gain(run.fleet[donor])/before),part:ship.part?undefined:partOf(run.fleet[donor])};
 }
 function gain(ship){return 3**(ship.rank-1)+(ship.xp||0)}
 function absorb(run,donor,target){
   const ship=run.fleet[target],part=run.fleet[donor];
   if(!ship||!part||ship===part)return false;
   ship.xp=(ship.xp||0)+gain(part);
-  run.fleet.splice(donor,1);
+  if(!ship.part&&partOf(part))ship.part=partOf(part);
+  vacate(run,donor);
   return true;
 }
 function armor(ship){return plating[ship.type]+(ship.rank-1)*2}
 // A trace receives one entry per arrival: the fleet before and after, and the ships that merged.
-function recruit(run,row,index,turn=false,trace=[]){
-  const divert=turn&&run.escort==null&&prize(row,index).count>=2;
-  const {type,count,bonus}=prize(row,index,divert);
-  if(divert){
-    run.escort=type;
-    // A broken triple sends its bonus ship to defend the convoy too.
-    run.escortCarrier=count===2;
-  }
+function recruit(run,row,index,trace=[]){
+  const {type,count,bonus}=prize(row,index);
   // A single from the reels stays behind in a pairs challenge. Hired ships still join.
-  if(law(run).pairs&&row.length===4&&!divert&&count<2)return {type,count:0,bonus,upgrades:[]};
+  if(law(run).pairs&&row.length===4&&count<2)return {type,count:0,bonus,upgrades:[]};
   const arrivals=Array(count).fill(type);
   if(bonus){arrivals.push(starOf(run));run.jackpots++}
-  const upgrades=[];
-  for(const id of arrivals){
-    let rank=1,xp=0,part,slot=run.fleet.length;
-    const before=[...run.fleet];
-    while(true){
-      const peers=run.fleet.filter(s=>s.type===id&&s.rank===rank);
-      if(peers.length<2)break;
-      slot=Math.min(slot,run.fleet.indexOf(peers[0]));
-      xp+=peers.reduce((sum,s)=>sum+(s.xp||0),0);
-      part??=peers.find(s=>s.part)?.part;
-      run.fleet=run.fleet.filter(s=>!peers.includes(s));
-      rank++;
-    }
-    const ship={type:id,rank};
-    if(xp)ship.xp=xp;
-    if(part)ship.part=part;
-    run.fleet.splice(slot,0,ship);
-    trace.push({ship,before,after:[...run.fleet],peers:before.filter(s=>!run.fleet.includes(s))});
-    if(rank>1)upgrades.push(title(ship));
-  }
+  const upgrades=arrivals.map(type=>join(run,{type,rank:1},trace)).filter(s=>s.rank>1).map(title);
   return {type,count,bonus,upgrades};
+}
+// Puts one ship into the fleet. Three equal ships become one of the next rank, which can set off the next merge.
+// The merged ship stands where the first of them stood. The new ship itself comes last, or into a free place.
+function join(run,{type,rank,xp=0,part,stand},trace=[],places=[...run.fleet],first=places.length){
+  const before=[...run.fleet];
+  while(true){
+    const peers=places.filter(s=>s?.type===type&&s.rank===rank);
+    if(peers.length<2)break;
+    first=Math.min(first,places.indexOf(peers[0]));
+    xp+=peers.reduce((sum,s)=>sum+(s.xp||0),0);
+    part??=peers.find(s=>s.part)?.part;
+    for(const peer of peers)places[places.indexOf(peer)]=undefined;
+    rank++;
+  }
+  const ship={type,rank};
+  if(xp)ship.xp=xp;
+  if(part)ship.part=part;
+  if(stand)ship.stand=stand;
+  places[first]=ship;run.fleet=closeRanks(places);
+  trace.push({ship,before,after:[...run.fleet],peers:before.filter(s=>!run.fleet.includes(s))});
+  return ship;
+}
+// The screen shows this many ships. The others wait behind a number.
+const shownShips=berths+5;
+// The ship that leaves as an escort is the weakest one. Among equals a reserve ship goes first, then one without a twin.
+function spare(run){
+  const {fleet}=run,twin=s=>fleet.some(o=>o!==s&&o.type===s.type&&o.rank===s.rank);
+  const cost=(s,i)=>might(s)*4-2*(i>=berths)+Number(twin(s));
+  return fleet.slice(0,shownShips).reduce((best,s,i)=>best<0||cost(s,i)<=cost(fleet[best],best)?i:best,-1);
+}
+// One escort for each stalker of this wave. The ship is used up unless it is called back before the fight.
+function sendEscort(run,slot=spare(run)){
+  if(!run.fleet[slot]||run.fleet.length<2||run.escorts.length>=stalkers(run))return false;
+  const before=run.fleet,ship=vacate(run,slot),next=slot<berths&&run.fleet[slot],number=run.escorts.length+1;
+  // The ship that takes the place carries the number of the escort, and from is the place it came from.
+  for(const s of run.fleet)if(s.stand>=number)delete s.stand;
+  if(next)next.stand=number;
+  run.escorts.push({...ship,slot,...next&&{from:before.indexOf(next)}});
+  return true;
+}
+function recallEscort(run){
+  const last=run.escorts.pop();
+  if(!last)return false;
+  const {slot,from,...ship}=last,places=[...run.fleet],at=places.findIndex(s=>s.stand===run.escorts.length+1);
+  if(at>=0){
+    // The two change places again, wherever the other ship stands now.
+    const [filler]=places.splice(at,1,undefined);
+    delete filler.stand;places.splice(from,0,filler);
+  }
+  // Without that ship the escort comes last when the fight is full.
+  else places.splice(slot<berths&&places.length>=berths?places.length:slot,0,undefined);
+  join(run,ship,[],places,places.indexOf(undefined));
+  return true;
 }
 function position(i,n){
   const rows=Math.min(3,n);
@@ -369,15 +406,13 @@ function specialistAt(run){
   while(pool.length)order.push(pool.splice(Math.floor(rand()*pool.length),1)[0]);
   return order[turn%4];
 }
-// A Battery bonus stops the Flak and a Swarm bonus stops the Shielder.
-const answers=[1,0];
 // A carrier launches drones before a pod can disable it, so armor does not matter here
 const launchesDrones=(run,units)=>units.some(s=>s.type===4||s.type===0&&s.path===1||s.type===2&&run.perks.includes(4))||active(run,0);
 // The active fleet at the first enemy volley, after the pod and the first Guild repair
 function afterPod(run,ships,pod){
   const left=ships.slice(0,berths).map(s=>({...s,armor:armor(s),path:upgrade(run,s),plate:s.part===2}));
   if(pod?.screen>=0)left[pod.screen].armor-=2;
-  else if(pod&&!pod.rescue)left[pod.victim].armor=0;
+  else if(pod&&pod.engineer<0)left[pod.victim].armor=0;
   const guild=level=>active({...run,fleet:left},2,undefined,level);
   if(guild(1))for(const s of left)if(s.armor)s.armor=Math.min(armor(s),s.armor+2);
   if(guild(2))for(const s of left)if(!s.armor)s.armor=Math.ceil(armor(s)/2);
@@ -388,8 +423,7 @@ function threat(run,units,id=specialistAt(run)){
   if(id===null)return null;
   const name=specialists[id],heavy=run.wave>6;
   if(id<2){
-    const faction=answers[id],points=cohesion(run)[faction],idle=id===0&&!launchesDrones(run,units);
-    return {name,faction,points,idle,safe:active(run,faction)||idle};
+    return {name,safe:id===0&&!launchesDrones(run,units)};
   }
   if(id===2){
     const target=units.slice(3).filter(s=>s.armor>0).sort((a,b)=>might(b)-might(a))[0];
@@ -402,8 +436,7 @@ function threat(run,units,id=specialistAt(run)){
 }
 // The one line the end of a run shows about a ship. A rescue counts more than a part.
 function highlight(run){
-  const worn=run.fleet.find(s=>s.part)?.part;
-  const part=run.feats[0]?0:[worn,1,2].find(id=>run.feats[id]);
+  const part=run.feats[0]?0:[1,2].find(id=>run.feats[id]);
   return part===undefined?null:{...run.feats[part],part};
 }
 // Keeps the best result of each part for the end of the run.
@@ -439,12 +472,18 @@ function resolveThreat(run,b,explode){
     b.events.push('Thief took '+take+' CR.');
   }
 }
-const formation=run=>law(run).swarms&&run.wave%3?'swarm':pattern(run.wave);
+const formation=run=>run.lesson?'raid':law(run).swarms&&run.wave%3?'swarm':pattern(run.wave);
 // Specialists take the place of the skiff that boards a ship, except in the Relay Belt.
-const skiffDue=(run,kind=formation(run))=>routeOf(run)===0||kind==='boarding'&&specialistAt(run)===null;
+const skiffDue=(run,kind=formation(run))=>!run.lesson&&(routeOf(run)===0||kind==='boarding'&&specialistAt(run)===null);
 function encounter(run,kind=formation(run)){
   const wave=run.wave;
   const rand=random(run.seed+wave*719),route=routeOf(run),bossWave=wave%3===0,specialist=specialistAt(run);
+  // Every second column stands half a row lower, so no enemy hides another. A boss takes the middle row.
+  const spot=i=>{
+    const row=bossWave?[2,1,0][i]??i%5:i%5;
+    const gap=bossWave&&i<5?[0,-10,0,10,0][row]:0;
+    return {x:1190+Math.floor(i/5)*178,y:99+row*77+gap+(Math.floor(i/5)%2?38:0)};
+  };
   const list=Array.from({length:4+wave+(kind==='swarm'?4:0)+(run.raid===wave?raiders:0)},(_,i)=>{
     const boss=i===0&&bossWave;
     const armored=kind==='armor'&&(boss||i%3===0);
@@ -452,32 +491,35 @@ function encounter(run,kind=formation(run)){
     const swarm=kind==='swarm'&&special===undefined;
     // From wave 4, light scouts run ahead of slow heavy ships, so breaches come one at a time.
     const pace=wave>3&&!boss?(i*7%10)/9-.5:0;
-    const ramp=wave===waveCount?1.65:wave>3?1.18+.24*(wave-3):1;
-    const hp=Math.round((15+wave*wave*15)*(law(run).toughness||1)*(run.danger>1?1.1:1)*ramp*(boss?(wave===waveCount?10:4):1)*(swarm ? .55 : armored ? .85 : special===undefined ? 1 : 1.8)*(1-.8*pace));
+    const ramp=[1.5,1.7,1.5,1.85,2.06,1.86][wave-4]||1;
+    const hp=Math.round((15+wave*wave*15)*(law(run).toughness||(run.lesson&&[2.2,2][wave-1])||1)*(run.danger>1?1.1:1)*ramp*(boss?({6:2.5,9:10}[wave]||4):1)*(swarm ? .55 : armored ? .85 : special===undefined ? 1 : 1.8)*(1-.8*pace));
     // A specialist flies ahead of the formation
-    const jitter=rand()*36,x=special===undefined?1190+Math.floor(i/5)*178+jitter:1130;
+    const jitter=rand()*36,{x:column,y}=spot(i),x=special===undefined?column+jitter:1130;
     const skiff=skiffDue(run,kind)&&i===Number(route===0&&bossWave);
-    return {armored,swarm,skiff,special,plates:route===1?(wave>6?5:3):0,x,y:123+i%5*77+rand()*8,speed:(run.danger>3?1.1:1)*(boss?2.45:(1.55+rand()*.65+wave*.32)*(swarm?1.25:1)*(1+.9*pace)),hp,max:hp,boss,flash:0};
+    const hull=boss?13+Math.min(3,wave/3):skiff?17:special===undefined?5:10+special;
+    // A boss starts ahead of its column and two ships ahead of the boss, in the picture only.
+    const ahead=bossWave&&[30,240,0,240][i],at=ahead&&{x:column-ahead,y,dx:column-ahead-x,dy:0};
+    return {hull,...at&&{at},armored,swarm,skiff,special,plates:route===1?(wave>6?5:3):0,x,y:y+rand()*8,speed:(run.danger>3?1.1:1)*(boss?2.45:(1.55+rand()*.65+wave*.32)*(swarm?1.25:1)*(1+.9*pace)),hp,max:hp,boss,flash:0};
   });
   for(let i=0;i<stalkers(run);i++){
     // Take the next free place in the formation. A full formation leaves the gaps between columns.
     const n=list.length,free=n<15;
-    const x=free?1208+Math.floor(n/5)*178:1297+i*178,y=free?127+n%5*77:238+i*154;
+    const x=free?spot(n).x+18:1297+i*178,y=free?spot(n).y+4:238+i*154;
     const speed=(x-185)/(263+i*30);
-    list.push({stalker:true,armored:false,swarm:false,skiff:false,plates:0,boss:false,x,y,speed,hp:1,max:1,flash:0});
+    list.push({hull:18,stalker:true,armored:false,swarm:false,skiff:false,plates:0,boss:false,x,y,speed,hp:1,max:1,flash:0});
   }
   return list;
 }
 // Stalkers cannot be shot. They reach the tug in about nine seconds unless an escort meets them.
 function stalkers(run){
   // Wave 4 introduces one and the last wave brings two. Silent Reach has at least one in every wave.
-  const base=run.wave===waveCount?2:Number(run.wave===4||!!law(run).ghosts&&run.wave>1);
+  // The tutorial has one in its last wave.
+  const base=run.wave===waveCount?2:Number(run.wave===4||!!run.lesson&&run.wave===lessonWaves||!!law(run).ghosts&&run.wave>1);
   return Math.max(base,Number(routeOf(run)===2));
 }
-// One entry per stalker in this wave. Ships sent back this turn count before launch.
-function stalkerCover(run,b,turning=0){
-  const sent=b?Number(b.escort!=null)+Number(b.escortCarrier):
-    run.escort!=null?1+Number(run.escortCarrier):turning;
+// One entry per stalker in this wave
+function stalkerCover(run,b){
+  const sent=(b||run).escorts.length;
   const gone=b?b.enemies.filter(e=>e.stalker&&e.hp<=0).length:0;
   const stopped=b?gone-b.stalkerHits:0;
   return Array.from({length:stalkers(run)},(_,i)=>
@@ -501,58 +543,91 @@ function boarding(run,units,enemies){
   const rampart=units.findIndex(s=>s.type===7&&s.path===0);
   const screen=rampart>=0?rampart:victim>=3&&units[lane].type===2?lane:-1;
   const engineer=units.findIndex((s,i)=>s.type===3&&i!==victim);
-  return {source,victim,lane,screen,engineer,rescue:run.rescue&&engineer>=0,impact:55};
+  return {source,victim,lane,screen,engineer,impact:55};
 }
 // Lock each order at launch. A destroyed flagship cannot resolve its order.
 function bossOrder(run){
-  if(run.wave===9)return {name:'Aegis',tick:60,duration:90,countered:run.spins>0,canBuy:offers(run)[3].available};
-  if(run.wave===6)return {name:'Blackout',tick:120,target:3,duration:150};
-  if(run.wave===3)return {name:'Ram',tick:120,target:0};
-  return null;
+  if(run.lesson)return null;
+  return {3:{name:'Rammer',tick:120,target:0},6:{name:'Jammer',tick:120,duration:150},9:{name:'Fortress',tick:60,duration:90}}[run.wave]||null;
 }
-// Guild ships are safe from the jam and keep it off the ships beside them.
+// An engineer or a Warden in the back row keeps the jam off all of it.
 const grounded=ship=>allegiance[ship.type]===2;
 function resolveOrder(b){
   const order=b.order, boss=b.enemies[0];
   if(!order||order.result)return;
   if(!boss||boss.hp<=0){
-    order.result='Flagship destroyed before '+order.name;
+    order.result='Boss destroyed first.';
     return;
   }
   if(b.tick!==order.tick)return;
   const target=b.units[order.target];
-  if(order.name==='Aegis'){
-    if(order.countered)order.result='Saved spin blocked the shield.';
-    else{
-      b.shieldUntil=b.tick+order.duration;
-      order.result='Enemy damage taken halved for 3s.';
-    }
+  if(order.name==='Fortress'){
+    b.shieldUntil=b.tick+order.duration;
+    order.result='Shield up. Enemies take half damage for 3s.';
   }
-  if(order.name==='Blackout'){
-    if(!target)order.result='No rear ships to jam.';
-    else if(grounded(target)&&target.armor){
-      order.result=types[target.type]+' blocked the jam.';
-      b.tracers.push({from:target,to:boss,life:14,repair:true});
+  if(order.name==='Jammer'){
+    const rear=b.units.slice(3),guard=rear.find(s=>grounded(s)&&s.armor);
+    if(!rear.length)order.result='No ships in 4–6 to jam.';
+    else if(guard){
+      order.result=types[guard.type]+' stopped the jam.';
+      b.tracers.push({from:guard,to:boss,life:14,repair:true});
     }else{
-      order.result='Rear guns jammed for 5s.';
-      for(const s of b.units.slice(3)){
+      order.result='Ships 4–6 jammed for 5s.';b.jammed=true;
+      for(const s of rear){
         s.jammedUntil=b.tick+order.duration;
         b.tracers.push({from:boss,to:s,life:16});
       }
     }
   }
-  if(order.name==='Ram'){
+  if(order.name==='Rammer'){
     if(target?.armor){
-      order.result='Slot 1 held. Ram stopped.';
+      order.result='Ship 1 held. No charge.';
       b.tracers.push({from:target,to:boss,life:14,repair:true});
     }else{
       boss.speed*=1.8;
-      order.result='Slot 1 down. Boss speed +80%.';
+      order.result='Ship 1 is down. The boss charges.';b.rammed=true;
     }
   }
 }
-// Sprites 10 to 13 are the specialists.
-const hullOf=e=>e.special===undefined?5:10+e.special;
+// The rules move every enemy in a straight line to the tug. The picture keeps its own positions in .at:
+// enemies wait ahead of your ships, keep apart from each other and dive between two rows at the end.
+const spot=o=>{const {x,y}=o.at||o;return {x,y}};
+const holdAt=e=>e.boss?850:745,DIVE=340,FAR=1190,TUGSIDE=185;
+function spread(b){
+  const live=b.enemies.filter(e=>e.hp>0),rows=b.units.flatMap((s,i)=>s.armor?[position(i,b.units.length).y]:[]);
+  const waiting=e=>!e.stalker&&e.x>=DIVE;
+  for(const e of live){e.at??={x:e.x,y:e.y,dx:0,dy:0};e.at.dx*=waiting(e)?.985:.8;e.at.dy*=.985}
+  for(const [i,e] of live.entries())for(const o of live.slice(i+1))if(waiting(e)&&(waiting(o)||o.stalker)){
+    const big=e.boss||o.boss,x=e.at.x-o.at.x,y=e.at.y-o.at.y,wide=(big?225:122)-Math.abs(x),tall=(big?125:66)-Math.abs(y);
+    if(wide<=0||tall<=0)continue;
+    const px=wide*.2*(x<0?-1:1),py=tall*.3*(y<0?-1:1);
+    e.at.dx+=px;o.at.dx-=px;e.at.dy+=py;o.at.dy-=py;
+  }
+  const limit=(v,low,high)=>Math.max(low,Math.min(high,v)),top=live.some(e=>e.boss)?145:100;
+  for(const e of live){
+    const {at}=e,hold=holdAt(e),dive=e.stalker?e.x<760:!waiting(e);
+    const line=e.stalker||e.x>FAR?e.x:dive?TUGSIDE+(e.x-TUGSIDE)*(hold-TUGSIDE)/(DIVE-TUGSIDE):hold+(e.x-DIVE)*(FAR-hold)/(FAR-DIVE);
+    // No enemy waits closer than its line.
+    at.dx=e.stalker?0:limit(at.dx,dive?-280:Math.max(-280,hold-15-line),330);at.dy=limit(at.dy,-260,260);
+    at.x=line+at.dx;
+    let goal=e.boss?limit(e.y+at.dy,top+70,385):limit(e.y+(e.stalker?0:at.dy),top,455);
+    if(dive){
+      // Each one picks a near lane between two rows that few others use.
+      const used=lane=>live.filter(o=>o!==e&&o.at.lane===lane).length*90+Math.abs(lane-at.y);
+      const lanes=[100,159,218,277,336,395,454].filter(y=>y>=top&&rows.every(row=>Math.abs(row-y)>54));
+      if(line<290)at.lane=undefined;
+      else if(!lanes.includes(at.lane))at.lane=lanes.sort((a,c)=>used(a)-used(c))[0];
+      goal=at.lane??(e.stalker?e.y:277);
+    }
+    at.y+=(goal-at.y)*.2;
+  }
+  // A shot reaches its target on the screen in the tick in which it hits.
+  for(const s of b.shots){
+    s.at??={x:s.x,y:s.y};
+    const goal=spot(s.target),ticks=Math.max(1,Math.hypot(s.target.x-s.x,s.target.y-s.y)/guns[s.type].speed);
+    s.at.x+=(goal.x-s.at.x)/ticks;s.at.y+=(goal.y-s.at.y)/ticks+(s.type===4&&s.age<12?s.offset/12:0);
+  }
+}
 // An active medic softens every breach.
 function breachLoss(units,e){
   return (e.boss?4:e.stalker?3:2)-Number(units.some(s=>s.armor&&s.type===3&&s.path===0));
@@ -560,7 +635,7 @@ function breachLoss(units,e){
 function battle(run,kind=formation(run)){
   const units=run.fleet.slice(0,berths).map((s,i)=>({...s,armor:armor(s),...position(i,Math.min(berths,run.fleet.length)),cool:i*2,path:upgrade(run,s),warhead:s.part===1,plate:s.part===2}));
   const enemies=encounter(run,kind);
-  return {order:bossOrder(run),escort:run.escort,escortCarrier:run.escortCarrier,prevented:0,units,enemies,pod:boarding(run,units,enemies),events:[],breaches:{Boss:0,Skiff:0,Stalker:0,Raider:0},stalkerHits:0,triggers:[0,0,0],points:cohesion(run),tracers:[],shots:[],fx:[],mines:[],tick:0,coil:0,held:[],credits:run.credits,mined:0,bounty:0,done:false,damage:0,repaired:0};
+  return {order:bossOrder(run),escorts:[...run.escorts],prevented:0,units,enemies,pod:boarding(run,units,enemies),events:[],breaches:{Boss:0,Skiff:0,Stalker:0,Raider:0},stalkerHits:0,triggers:[0,0,0],points:cohesion(run),tracers:[],shots:[],fx:[],mines:[],tick:0,coil:0,held:[],credits:run.credits,mined:0,bounty:0,done:false,damage:0,repaired:0};
 }
 function tick(run,b){
   if(b.done)return;
@@ -578,13 +653,12 @@ function tick(run,b){
     return strength;
   }
   // Size 0 is a hit, 1 a bomb or mine, 2 a lost ship and 3 a lost boss. body is the hull that breaks up.
-  // A Flak or a Shielder that no faction bonus stops
-  const [flak,shielder]=[0,1].map(id=>!on[answers[id]]&&enemies.find(e=>e.special===id)||{hp:0});
+  const [flak,shielder]=[0,1].map(id=>enemies.find(e=>e.special===id)||{hp:0});
   function nearest(e,wanted=()=>true){
     const away=o=>Math.hypot(o.x-e.x,o.y-e.y);
     return enemies.filter(o=>o!==e&&o.hp>0&&!o.stalker&&wanted(o)).sort((a,b)=>away(a)-away(b))[0];
   }
-  function explode(e,color,size=1,body){fx.push({x:e.x,y:e.y,color,size,body,age:0,life:[8,14,24,66][size]})}
+  function explode(e,color,size=1,body){fx.push({...spot(e),color,size,body,age:0,life:[8,14,24,66][size]})}
   // Breaching hits ignore armor and break two glass plates. Carrying hits pass leftover damage on.
   function hit(e,damage,breach,carry){
     if(e.hp<=0||e.stalker)return;
@@ -596,9 +670,9 @@ function tick(run,b){
     e.hp-=damage;e.flash=3;
     if(e.hp<=0){
       if(run.perks.includes(10)&&(e.boss||e.special!==undefined))b.bounty+=3;
-      run.kills++;explode(e,'#ffb83d',e.boss?3:2,hullOf(e));
+      run.kills++;explode(e,'#ffb83d',e.boss?3:2,e.hull);
       const next=carry&&e.hp<0&&nearest(e);
-      if(next){b.tracers.push({from:e,to:{x:next.x,y:next.y},life:5,hue:1});hit(next,-e.hp,breach,true)}
+      if(next){b.tracers.push({from:e,to:spot(next),life:5,hue:1});hit(next,-e.hp,breach,true)}
     }
   }
   const pod=b.pod;
@@ -608,15 +682,14 @@ function tick(run,b){
     target.hits=(target.hits||0)+1;
     target.armor=screened?target.armor-2:0;
     explode(target,screened?'#65f7ff':'#ff4767');
-    b.events.push(screened?title(target)+' blocked the pod. −2 armor.':title(target)+' boarded. Systems offline.');
+    b.events.push(screened?title(target)+' blocked the pod. −2 armor.':'The pod switched off '+title(target)+'.');
   }
-  if(pod&&b.tick===pod.impact+24&&pod.screen<0&&pod.rescue){
+  if(pod&&b.tick===pod.impact+24&&pod.screen<0&&pod.engineer>=0){
     const engineer=units[pod.engineer],ship=units[pod.victim];
     if(engineer.armor){
       ship.armor=armor(ship);
-      engineer.spentRepair=true;
       b.tracers.push({from:engineer,to:ship,life:18,repair:true});
-      b.events.push(title(ship)+' restored. Engineer skips hull repair.');
+      b.events.push('Engineer restarted '+title(ship)+'.');
     }
   }
   b.tracers=b.tracers.filter(t=>--t.life>0);
@@ -711,16 +784,18 @@ function tick(run,b){
       if(shot.warhead){
         const group=inReach(e);
         for(const other of group)hit(other,shot.warhead);
-        fx.push({x:e.x,y:e.y,color:'#ff8950',size:2,reach:warheadReach,age:0,life:30});
+        // The ring covers every enemy that it hits, also where the picture moved them apart.
+        const mid=spot(e),wide=group.map(o=>Math.hypot(spot(o).x-mid.x,spot(o).y-mid.y));
+        fx.push({...mid,color:'#ff8950',size:2,reach:Math.min(330,Math.max(warheadReach,...wide)),age:0,life:30});
         recordPart(run,b,shot.source,1,group.length);
-        Object.assign(b.part,{x:e.x,y:e.y});
+        Object.assign(b.part,spot(e));
         shot.warhead=0;
       }
       hit(e,damage*(lancer&&e.boss?2:1),breach,carry);
       if(shot.type===0&&run.perks.includes(9)){
         const next=nearest(e);
         if(next){
-          b.tracers.push({from:e,to:{x:next.x,y:next.y},life:5,hue:0});
+          b.tracers.push({from:e,to:spot(next),life:5,hue:0});
           hit(next,damage/2);
         }
       }
@@ -730,7 +805,7 @@ function tick(run,b){
       }
       if(shot.type===4){
         if(shot.source?.path===1)shot.source.cool-=5;
-        if(run.perks.includes(0))b.mines.push({x:e.x,y:e.y,fuse:9,damage:damage/4});
+        if(run.perks.includes(0))b.mines.push({x:e.x,y:e.y,at:spot(e),fuse:9,damage:damage/4});
       }
       if(shot.type===1){
         recharge();explode(e,'#ff8950');
@@ -750,30 +825,29 @@ function tick(run,b){
     if(e.hp<=0)continue;
     e.x-=e.speed*(b.held.some(h=>h.enemy===e)?.6:1);e.flash--;
     // Stalkers curve in to the escort, or to the tug without one. Nothing aims at them, so this changes only the picture.
-    if(e.stalker&&e.x<470)e.y+=((b.escort!=null?147:277)-e.y)*.09;
+    if(e.stalker&&e.x<470)e.y+=((b.escorts.length?147:277)-e.y)*.09;
     if(e.x<185){
       const loss=breachLoss(units,e);
-      if(b.escort!=null){
+      if(e.stalker&&b.escorts.length){
         b.prevented+=loss;
-        b.guard??=b.escort;
+        b.guard??=b.escorts[0].type;
         b.tracers.push({from:{x:142,y:147},to:e,life:10,repair:true});
-        b.escort=b.escortCarrier?star:null;
-        b.escortCarrier=false;
-        explode(e,'#65ffbb',e.boss?3:2,hullOf(e));e.hp=0;
+        b.escorts.shift();
+        explode(e,'#65ffbb',e.boss?3:2,e.hull);e.hp=0;
         continue;
       }
       b.breaches[e.boss?'Boss':e.skiff?'Skiff':e.stalker?'Stalker':'Raider']+=loss;
-      b.damage+=loss;b.stalkerHits+=Number(e.stalker);
-      run.hull=Math.max(0,run.hull-loss);
-      explode(e,'#ff486d',e.boss?3:2,hullOf(e));e.hp=0;
+      b.damage+=loss;b.stalkerHits+=Number(!!e.stalker);
+      run.hull=Math.max(run.lesson?1:0,run.hull-loss);
+      explode(e,'#ff486d',e.boss?3:2,e.hull);e.hp=0;
     }
   }
   b.fx=fx.filter(f=>++f.age<f.life);
   if(!run.hull||!enemies.some(e=>e.hp>0)){
     b.done=true;
-    if(b.order&&!b.order.result)b.order.result=b.order.name+' cancelled';
+    if(b.order&&!b.order.result)b.order.result='Boss destroyed first.';
     if(run.hull){
-      // Without its escorts the convoy was lost in this wave.
+      // Without its escorts the tug was lost in this wave.
       if(b.prevented>=run.hull)run.feats[0]={type:b.guard,rank:1,count:run.wave};
       const {bank,pay}=earnings(run);
       b.mined=mining(units);
@@ -782,7 +856,7 @@ function tick(run,b){
       b.banked=bank;
       if(b.damage)run.spins=0;
       run.credits+=b.pay;
-      const repair=Number(run.perks.includes(6))+units.filter(s=>s.armor&&s.type===3&&!s.spentRepair).reduce((a,s)=>a+s.rank+(s.path===0?2:0),0);
+      const repair=Number(run.perks.includes(6))+units.filter(s=>s.armor&&s.type===3).reduce((a,s)=>a+s.rank+(s.path===0?2:0),0);
       b.repaired=Math.min(12-run.hull,repair);run.hull+=b.repaired;
       if(routeOf(run)===1){
         b.salvage=salvaged(run);recruit(run,[b.salvage],0);
@@ -790,4 +864,4 @@ function tick(run,b){
     }
   }
 }
-if(typeof module!=='undefined')module.exports={types,designs,retired,enlist,draftOpen,draft,members,captains,dangers,challenges,law,formation,skiffDue,starOf,gear,routes,routeOf,routeChoices,pickRoute,events,eventAt,deals,settle,stalkers,stalkerCover,specialists,specialistAt,needed,active,threat,afterPod,bossOrder,escortPractice,pattern,earnings,dockPreview,encounter,breachLoss,volley,lessonSeed,berths,swapShips,absorb,parts,partOf,fitPart,highlight,cohesion,armor,spinCost,nextWave,offers,buy,equipment,paths,options,start,drawReels,tow,recruit,prize,battle,tick};
+if(typeof module!=='undefined')module.exports={shownShips,spread,spot,types,designs,retired,enlist,draftOpen,draft,members,captains,dangers,challenges,law,formation,skiffDue,sendEscort,recallEscort,spare,starOf,gear,routes,plainGear,routeOf,routeChoices,pickRoute,events,eventAt,deals,settle,stalkers,stalkerCover,specialists,specialistAt,needed,active,threat,afterPod,bossOrder,pattern,earnings,dockPreview,encounter,breachLoss,volley,lessonSeed,lessonWaves,berths,swapShips,absorb,pairUp,parts,partOf,highlight,cohesion,armor,spinCost,nextWave,offers,buy,equipment,paths,options,start,drawReels,tow,recruit,prize,battle,tick,title};

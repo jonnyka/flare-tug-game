@@ -2,10 +2,10 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const {stalkers,skiffDue}=require('./fleet');
+const {stalkers,skiffDue,bossOrder}=require('./fleet');
 
 function harness(){
-  const handlers={},storage=new Map(),plays=[],tones=[];
+  const handlers={},storage=new Map(),plays=[],tones=[],gains=[];
   const param=()=>({setTargetAtTime(v){this.value=v},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
   function node(){
     return {gain:param(),frequency:param(),threshold:param(),ratio:param(),knee:param(),
@@ -13,7 +13,7 @@ function harness(){
   }
   class Context {
     currentTime=1;
-    createGain=node;
+    createGain=()=>{gains.push(node());return gains.at(-1)};
     createBiquadFilter=node;
     createDynamicsCompressor=node;
     decodeAudioData(data){return Promise.resolve(Buffer.from(data).toString())}
@@ -31,12 +31,25 @@ function harness(){
     const id=file.slice(0,-4);
     clips[id]=Buffer.from(id).toString('base64');
   }
-  const env={window:{AudioContext:Context},AudioContext:Context,atob,audioClips:clips,stalkers,skiffDue,
+  const env={window:{AudioContext:Context},AudioContext:Context,atob,audioClips:clips,stalkers,skiffDue,bossOrder,
     document:{addEventListener(key,fn){handlers[key]=fn}},
+    addEventListener(key,fn){handlers[key]=fn},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
   const sound=vm.runInNewContext(fs.readFileSync('audio.js','utf8')+'\nsound',env);
-  return {sound,plays,tones,unlock:handlers.click};
+  return {sound,plays,tones,handlers,unlock:handlers.click,volume:()=>gains[0].gain.value};
 }
+test('the game is silent while another window has the focus',()=>{
+  const {sound,handlers,unlock,volume}=harness();
+  // Losing the focus before the first click must not break the start.
+  handlers.blur();handlers.focus();
+  unlock();assert.equal(volume(),.85);
+  handlers.blur();assert.equal(volume(),0);
+  handlers.focus();assert.equal(volume(),.85);
+  // A click counts as a return, even without a focus event.
+  handlers.blur();unlock();assert.equal(volume(),.85);
+  // The return does not lift a mute.
+  handlers.blur();sound.set('muted',true);handlers.focus();assert.equal(volume(),0);
+});
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 test('one offline music loop, with tactical warnings on the relevant waves',async()=>{

@@ -1,46 +1,86 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {start,lessonSeed,spinCost,recruit,battle,tick,berths,types}=require('./fleet');
+const {start,lessonSeed,lessonWaves,spinCost,recruit,battle,tick,offers,buy,nextWave,options,stalkers,sendEscort,recallEscort,pairUp,absorb,encounter,bossOrder,title}=require('./fleet');
 
-test('the tutorial spin turns a pair into three, and every choice after it wins the wave',()=>{
-  const run=start(lessonSeed);
-  assert.equal(run.spins,2);
-  const pair=spinCost(run);
-  assert.deepEqual(pair,[3,4,0,0]);
-  const row=spinCost(run,pair,[false,false,true,true]);
-  assert.deepEqual(row,[0,1,0,0]);
-  const reward=recruit(run,row,0);
-  assert.ok(reward.bonus);
-  assert.deepEqual(reward.upgrades,['Interceptor']);
-  assert.equal(run.fleet.length,5);
-  const last=spinCost(run);
-  assert.deepEqual(last,[3,3,2,1]);
-  assert.equal(run.spins,0);
-  // The player may take any kind and pick either upgrade.
-  let reserves=0;
-  for(let index=0;index<4;index++)for(const branch of [0,1]){
-    const trial=structuredClone(run);
-    recruit(trial,last,index);
-    reserves+=Number(trial.fleet.length>berths);
-    for(const type of types.keys())trial.branches[type]=branch;
-    const wave=battle(trial);
-    while(!wave.done&&wave.tick<1000)tick(trial,wave);
-    assert.ok(wave.done&&trial.hull>0);
+function fight(run){
+  const wave=battle(run);
+  while(!wave.done&&wave.tick<1100)tick(run,wave);
+  assert.ok(wave.done);
+  return wave;
+}
+function begin(){
+  const run=start(lessonSeed);run.lesson=1;
+  return run;
+}
+const fleetOf=run=>run.fleet.map(title);
+test('the tutorial rolls the same ships for every step and loses no hull',()=>{
+  for(let n=0;n<32;n++){
+    const pick=bit=>n>>bit&1,run=begin(),hull=run.hull,branches={};
+    // The upgrade of each kind is the choice of the player.
+    [0,2,1,4,3].forEach((type,i)=>{branches[type]=pick(i)});
+    run.branches=branches;
+    assert.deepEqual(fleetOf(run),['Fighter','Fighter','Frigate']);
+    let row=spinCost(run);
+    assert.deepEqual(row,[1,1,0,2]);
+    assert.equal(recruit(run,row,0).count,2);
+    row=spinCost(run);
+    assert.deepEqual(row,[3,0,2,4]);
+    recruit(run,row,1);
+    assert.ok(fleetOf(run).includes('Interceptor'));
+    assert.equal(fight(run).damage,0);
+    // The credits of wave 1 pay for a third Bomber.
+    nextWave(run);
+    const hire=offers(run)[0];
+    assert.ok(hire.available&&/Bomber/.test(hire.name));
+    assert.ok(buy(run,0));
+    assert.ok(fleetOf(run).includes('Siege wing'));
+    row=spinCost(run);
+    assert.deepEqual(row,[2,3,2,0]);
+    row=spinCost(run,row,[true,false,true,false]);
+    assert.deepEqual(row,[2,2,2,1]);
+    assert.ok(recruit(run,row,0).bonus);
+    assert.ok(fleetOf(run).includes('Dreadnought')&&fleetOf(run).includes('Carrier'));
+    row=spinCost(run);
+    assert.deepEqual(row,[3,1,3,0]);
+    recruit(run,row,0);
+    // One Engineer waits in reserve and can be combined.
+    assert.equal(run.fleet.length,7);
+    const {donor,target}=pairUp(run,6,0);
+    assert.ok(absorb(run,donor,target));
+    assert.equal(run.fleet.length,6);
+    assert.equal(fight(run).damage,0);
+    for(const perk of options(run)){
+      const next=structuredClone(run);
+      next.perks.push(perk);nextWave(next);
+      assert.equal(stalkers(next),1);
+      // Sent, called back and sent again
+      assert.ok(sendEscort(next)&&recallEscort(next)&&sendEscort(next));
+      const b=fight(next);
+      assert.ok(b.prevented>0);
+      assert.equal(b.stalkerHits,0);
+      assert.ok(next.hull>0);
+      assert.equal(next.wave,lessonWaves);
+    }
+    assert.equal(run.hull,hull);
   }
-  assert.ok(reserves);
 });
-test('the escort drill replays a real roll and both outcomes',()=>{
-  const {escortPractice}=require('./fleet');
-  for(const turn of [false,true]){
-    const {run,row}=escortPractice();
-    assert.deepEqual(row,[4,0,0,0]);
-    assert.equal(run.hull,2);
-    recruit(run,row,1,turn);
-    const b=battle(run);
-    while(!b.done&&b.tick<1000)tick(run,b);
-    assert.ok(b.done);
-    assert.equal(b.prevented,turn?3:0);
-    assert.equal(b.breaches.Stalker,turn?0:3);
-    assert.equal(run.hull,turn?2:0);
+test('nobody loses the tutorial, not even with an idle fleet',()=>{
+  const run=begin();
+  for(run.wave=1;run.wave<=lessonWaves;run.wave++){
+    run.fleet=[{type:0,rank:1}];
+    fight(run);
+    assert.ok(run.hull>0,'wave '+run.wave);
   }
+});
+test('the tutorial shows a stalker and a boss, but no boarding pod and no boss order',()=>{
+  const run=begin();
+  for(run.wave=1;run.wave<=lessonWaves;run.wave++){
+    assert.equal(stalkers(run),Number(run.wave===3));
+    assert.equal(encounter(run).some(e=>e.boss),run.wave===3);
+    assert.ok(!encounter(run).some(e=>e.skiff));
+    assert.ok(!bossOrder(run));
+  }
+  delete run.lesson;run.wave=3;
+  assert.equal(stalkers(run),0);
+  assert.equal(bossOrder(run).name,'Rammer');
 });

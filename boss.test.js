@@ -8,7 +8,7 @@ function atOrder(r){
   while(b.tick<b.order.tick&&!b.done)tick(r,b);
   return b;
 }
-test('Ram accelerates only after the first slot falls',()=>{
+test('a Rammer charges only after the first slot falls',()=>{
   const r=start(1);r.wave=3;
   const open=atOrder(r);
   assert.equal(open.units[0].armor,0);
@@ -18,9 +18,9 @@ test('Ram accelerates only after the first slot falls',()=>{
   assert.equal(open.enemies[0].speed,held.enemies[0].speed*1.8);
   assert.equal(held.order.tick,120);
 });
-test('Blackout jams only rear guns for 150 ticks, or an engineer grounds it',()=>{
+test('a Jammer stops the back row for 150 ticks, or an engineer anywhere in it stops the jam',()=>{
   const r=start(7);r.wave=6;
-  r.fleet=[2,0,1,4,3,2].map(type=>({type,rank:1}));
+  r.fleet=[3,0,1,4,2,2].map(type=>({type,rank:1}));
   const b=atOrder(r);
   assert.equal(b.units[2].jammedUntil,undefined);
   assert.equal(b.units[3].jammedUntil,270);
@@ -30,14 +30,16 @@ test('Blackout jams only rear guns for 150 ticks, or an engineer grounds it',()=
   assert.equal(b.units[3].cool,1);
   tick(r,b);
   assert.equal(b.units[3].cool,51);
-  swapShips(r,3,4);
-  const safe=atOrder(r);
-  assert.ok(safe.units.every(s=>!s.jammedUntil));
-  assert.match(safe.order.result,/blocked/);
+  for(const slot of [3,4,5]){
+    const ready=structuredClone(r);swapShips(ready,0,slot);
+    const safe=atOrder(ready);
+    assert.ok(safe.units.every(s=>!s.jammedUntil));
+    assert.equal(safe.order.result,'Engineer stopped the jam.');
+  }
   r.fleet.length=3;
-  assert.match(atOrder(r).order.result,/No rear/);
+  assert.match(atOrder(r).order.result,/No ships in 4–6/);
 });
-test('Aegis halves damage after armor for 90 ticks unless a spin remains',()=>{
+test('a Fortress halves damage after armor for 90 ticks, with or without spare spins',()=>{
   for(const spins of [0,1]){
     const r=start(7);r.wave=9;r.spins=spins;
     const b=battle(r),e=b.enemies[0];
@@ -50,8 +52,8 @@ test('Aegis halves damage after armor for 90 ticks unless a spin remains',()=>{
       return before-e.hp;
     }
     assert.equal(damage(59),10);
-    assert.equal(damage(60),spins?10:5);
-    assert.equal(damage(149),spins?10:5);
+    assert.equal(damage(60),5);
+    assert.equal(damage(149),5);
     assert.equal(damage(150),10);
     assert.equal(r.spins,spins);
   }
@@ -68,17 +70,4 @@ test('orders are cancelled if a boss dies before activation',()=>{
     assert.equal(b.enemies[0].speed,2.45);
     assert.ok(b.units.every(s=>!s.jammedUntil));
   }
-});
-test('the final forecast stops offering a sold or unaffordable spin',()=>{
-  const {buy,spinCost}=require('./fleet');
-  const r=start(4);r.wave=9;r.spins=0;
-  assert.ok(bossOrder(r).canBuy);
-  r.credits=3;
-  assert.equal(bossOrder(r).canBuy,false);
-  r.credits=12;
-  assert.ok(buy(r,3));
-  assert.ok(bossOrder(r).countered);
-  spinCost(r);
-  assert.equal(bossOrder(r).canBuy,false);
-  assert.equal(bossOrder(r).countered,false);
 });

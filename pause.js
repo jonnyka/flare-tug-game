@@ -7,60 +7,68 @@ const saves=params.has('seed')?null:runStore({
 });
 let launchState=null,started=false;
 function checkpoint(){
-  menuButton.disabled=!!suspended||phase==='choice'||phase==='end';
-  if(!saves||suspended)return;
+  menuButton.disabled=phase==='choice'||phase==='end'&&!saves;
+  if(!saves)return;
   if(phase==='end'){saves.write(null);started=false;return}
   if(!started)return;
   const stage=phase==='choice'?(b?.done?'equipment':'ready'):phase==='spin'?'pick':phase;
   if(stage==='battle'&&!b.tick)launchState=structuredClone(run);
   const state=['battle','report','equipment'].includes(stage)?launchState:run;
   if(!state)return;
-  saves.write({phase:stage,run:state,row,held:row.map((_,i)=>phase!=='spin'&&!!held[i]),preferred,turn,speed,news});
+  saves.write({phase:stage,run:state,row,preferred,speed,news,dock:docked?.note});
+}
+function boot(){
+  let motion=null;
+  try{motion=localStorage.getItem('flare-tug.motion')}catch{}
+  setMotion(motion?motion==='less':reduced);
+  if(!saves)return resumeGame();
+  recallLessons();openTitle();
 }
 function resumeGame(){
   const data=saves?.load();
   if(!data){
     if(!saves)return update();
-    return firstVisit()?beginLesson():newRun();
+    return schooled?newRun():firstRun();
   }
   started=true;
-  ({run,row,held,preferred,turn,speed,news,phase}=data);
-  used=left()===0;
+  ({run,row,preferred,speed,news,phase}=data);
+  if(data.dock!==undefined)return dock(data.dock);
   // Older saves stop at the upgrade choice before a launch
   if(phase==='launch')phase='ready';
   if(['battle','report','equipment'].includes(phase)){
     launchState=structuredClone(run);
     b=battle(run);
-    if(phase==='battle'){
-      update();pauseGame('BATTLE READY');return;
-    }
+    if(phase==='battle')return update();
     // Replay into a new run object so credits and repairs apply exactly once.
     while(!b.done&&b.tick<1100)tick(run,b);
     if(phase==='equipment')return between();
   }
   update();
-  pauseGame('RUN SAVED');
 }
-function pauseGame(heading='PAUSED'){
-  if(menuButton.disabled||panel.open||mixer.open||menu.open)return;
-  menu.querySelector('h2').textContent=heading;
-  menu.querySelector('#summary').textContent=(run.challenge===null?'':law(run).name+' · '+law(run).rule+'\n')+captains[run.captain].name+' · Danger '+run.danger+' · Seed '+run.seed+
-    '\nWave '+run.wave+' / '+waveCount+(routeOf(run)==null?'':' · '+routes[routeOf(run)][0])+' · Hull '+run.hull+'/12 · '+run.credits+' CR'+(lastWave&&run.wave>1&&!suspended?'\n'+lastWave:'');
-  menu.querySelector('#saveStatus').textContent=saves?saves.status:'Seeded practice. Autosave off.';
+function pauseGame(){
+  if(menuButton.disabled||panel.open||mixer.open||menu.open||home.open)return;
+  if(phase==='end')return openTitle();
+  menu.querySelector('#summary').textContent=(run.challenge===null?'':law(run).name+' · '+law(run).rule+'\n')+(run.lesson?'Tutorial':captains[run.captain].name+' · Danger '+run.danger+' of 5')+
+    ' · Wave '+run.wave+' / '+(run.lesson?lessonWaves:waveCount)+(routeOf(run)==null?'':' · '+routes[routeOf(run)][0]);
+  menu.querySelector('#saveStatus').textContent=!saves?'Seeded practice. This run is not saved.':/^(Autosave on|Saved)/.test(saves.status)?'Your progress is saved after every step.':saves.status;
   menu.querySelector('#restart').textContent='New run';
   menu.querySelector('#captain').hidden=!fresh();
-  for(const id of ['#learn','#drill'])menu.querySelector(id).disabled=!canLearn();
-  menu.querySelector('#resume').textContent=heading==='BATTLE READY'?'Replay battle':'Resume run';
-  sound.hush();menu.showModal();
+  menu.querySelector('#leave').hidden=!saves;
+  menu.querySelector('#learn').hidden=!run.lesson;
+  menu.querySelector('#restart').hidden=!!run.lesson;
+  menu.classList.toggle('learning',!!run.lesson);
+  sound.hush();root.classList.add('parked');menu.showModal();
   menu.querySelector('#resume').focus();
 }
 menu.querySelector('#resume').onclick=()=>menu.close();
-menu.onclose=()=>{previous=performance.now();if(phase==='battle'&&b.tick===0)sound.launch()};
-for(const [id,open] of [['#captain',pickCaptain],['#learn',()=>beginLesson()],['#drill',()=>beginLesson(true)]])
+menu.onclose=()=>{previous=performance.now();if(phase==='battle'&&b.tick===0&&!home.open)sound.launch()};
+for(const [id,open] of [['#captain',pickCaptain],['#learn',skipLessons]])
   menu.querySelector(id).onclick=()=>{menu.close();open()};
+menu.querySelector('#tune').onclick=openSettings;
+menu.querySelector('#leave').onclick=()=>{menu.close();openTitle()};
 menu.querySelector('#restart').onclick=e=>{
   if(e.target.textContent==='New run'){
-    e.target.textContent='Discard run and restart';
+    e.target.textContent='Discard run?';
     menu.querySelector('#resume').focus();return;
   }
   saves?.write(null);started=false;menu.close();
